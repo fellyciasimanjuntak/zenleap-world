@@ -59,14 +59,14 @@ function Playground({close}:{close:()=>void}){
     <h3>Sky</h3>{skyNames.map((name,i)=><Slider key={name} label={name} value={levels[i]} onChange={v=>setSky(i,v)}/>)}
   </motion.aside>
 }
-export function WorldHUD({overview}:{overview:()=>void}){
+export function WorldHUD({overview,onFullscreen}:{overview:()=>void;onFullscreen:()=>void}){
   const w=useWorld(),[lab,showLab]=useState(false),[index,showIndex]=useState(false)
   const home=()=>{showIndex(false);showLab(false);overview()}
   function pick(s:NonNullable<typeof w.selected>){showIndex(false);showLab(false);w.set({selected:s})}
   return <>
     <header className="masthead"><div className="kicker">ZenLeap · Personal atlas</div><h1>Dunia Bila</h1></header>
     <nav className="tools"><button onClick={home}>Overview</button>
-      <button aria-label="Toggle fullscreen" title="Fullscreen" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.documentElement.requestFullscreen?.()}}>⛶</button>
+      <button aria-label="Toggle fullscreen" title="Fullscreen" onClick={onFullscreen}>⛶</button>
     </nav>
     <AnimatePresence>{lab?<Playground close={()=>showLab(false)} key="lab"/>:w.selected&&!index&&<Inspect close={home} key="inspector"/>}</AnimatePresence>
     {index&&<div className="index sheet"><button className="x" aria-label="Close world index" onClick={()=>showIndex(false)}>×</button>

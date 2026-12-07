@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
 import { PCFSoftShadowMap } from 'three'
@@ -9,6 +9,7 @@ import { Ocean } from './components/Ocean'
 import { Heavens } from './components/Heavens'
 import { WorldCamera } from './components/WorldCamera'
 import { WorldHUD } from './components/WorldHUD'
+import { ProfileOverview } from './components/ProfileOverview'
 import './style.css'
 
 function Archipelago(){
@@ -27,13 +28,36 @@ function Archipelago(){
 }
 export default function App(){
   const [cameraReset,resetCamera]=useState(0)
+  const [full,setFull]=useState(false)
+  const viewport=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const update=()=>setFull(document.fullscreenElement===viewport.current)
+    document.addEventListener('fullscreenchange',update)
+    return ()=>document.removeEventListener('fullscreenchange',update)
+  },[])
   function overview(){useWorld.getState().set({selected:null}); resetCamera(n=>n+1)}
-  return <main>
-    <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
-      gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
-      <color attach="background" args={['#0d192c']}/>
-      <Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
-    </Canvas>
-    <WorldHUD overview={overview}/>
+  function toggleFullscreen(){
+    if(full || document.fullscreenElement) {
+      void document.exitFullscreen()
+      setFull(false)
+      return
+    }
+    setFull(true)
+    void viewport.current?.requestFullscreen?.().catch(()=>undefined)
+  }
+  return <main className={full?'is-fullscreen':''}>
+    {!full&&<ProfileOverview onFullscreen={toggleFullscreen}><div className="world-viewport" ref={viewport}>
+      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
+        gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
+        <color attach="background" args={['#0d192c']}/>
+        <Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
+      </Canvas>
+      <WorldHUD overview={overview} onFullscreen={toggleFullscreen}/>
+    </div></ProfileOverview>}
+    {full&&<div className="world-viewport" ref={viewport}>
+      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
+        <color attach="background" args={['#0d192c']}/><Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
+      </Canvas><WorldHUD overview={overview} onFullscreen={toggleFullscreen}/>
+    </div>}
   </main>
 }
