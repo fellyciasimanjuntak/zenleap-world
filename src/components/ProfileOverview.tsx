@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useWorld } from '../store/worldStore'
+import { nearestLevelUp, shipTier, xpToNextLevel } from '../data/rules'
 
 function Bar({ value, color='yellow' }: { value:number; color?:'yellow'|'green'|'mint' }) {
   return <span className={'profile-bar '+color}><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></span>
@@ -11,8 +12,8 @@ export function ProfileOverview({ children, onFullscreen }: { children: ReactNod
   useEffect(()=>{ if(statsRef.current) statsRef.current.scrollTop=0 },[])
   const critical=Math.round((w.thinking[0]+w.thinking[1]+w.thinking[2])/3)
   const closest=useMemo(()=>{
-    const items: [string, number][]=[['Reading Comprehension',w.reading],['Mathematical Framework',w.math],...w.domains.map(d=>[d.name,d.level] as [string,number])]
-    return items.sort((a,b)=>a[1]-b[1])[0]
+    const items=[{name:'Reading Comprehension',xp:w.reading*100},{name:'Mathematical Framework',xp:w.math*100},...w.domains.map(d=>({name:d.name,xp:d.xp}))]
+    return nearestLevelUp(items)
   },[w.reading,w.math,w.domains])
   return <section className="profile-page">
     <div className="profile-breadcrumb"><span>Home</span><b>›</b><strong>Profile</strong></div>
@@ -27,7 +28,7 @@ export function ProfileOverview({ children, onFullscreen }: { children: ReactNod
         <h1>Dunia Bila</h1>
         <p className="profile-intro">Tiap skill yang lo selesaiin ngebentuk dunia ini. Bintang makin terang, pulau makin tinggi, laut makin dalam.</p>
         <div className="profile-actions"><button className="primary-action">Bagikan ke Story</button><button>Download gambar</button><button onClick={onFullscreen}>Buka dunia penuh</button></div>
-        <div className="near-level"><span>Paling dekat naik level</span><b>{Math.max(0,40-((closest?.[1]??0)%5))} XP lagi, {closest?.[0]} naik ke Lv {(closest?.[1]??0)+1}</b></div>
+        <div className="near-level"><span>Paling dekat naik level</span><b>{closest?xpToNextLevel(closest.xp):0} XP lagi, {closest?.name ?? 'semua skill'} naik ke Lv {closest?Math.floor(closest.xp/100)+1:100}</b></div>
         <h3 className="section-title sky-title">Langit · Peta Kemampuan</h3>
         <div className="critical-row"><b>Rasi Critical Thinking</b><strong>Lv {critical}</strong></div>
         {w.thinking.map((v,i)=><div className="stat-row" key={i}><span>{['Scientific Thinking','Logical Reasoning','Analytical Thinking'][i]}</span><Bar value={v} /><strong>Lv {v}</strong></div>)}
@@ -38,7 +39,10 @@ export function ProfileOverview({ children, onFullscreen }: { children: ReactNod
         {w.domains.map(d=><div className="stat-row" key={d.id}><span>{d.name}</span><Bar value={d.level} color="green"/><strong>Lv {d.level}</strong></div>)}
         <p className="muted-note">1 wilayah masih berkabut, belum ada latihannya</p>
         <h3 className="section-title ocean-title">Lautan · Bahasa</h3>
-        {w.languages.map(l=><div className="stat-row" key={l.id}><span>{l.name}</span><Bar value={l.stage*12.5} color="mint"/><strong>{l.proficiency}</strong></div>)}
+        {w.languages.map(l=><div className="stat-row" key={l.id}><span>{l.name} <em>· {l.scale}</em></span><Bar value={shipTier(l)*16.666} color="mint"/><strong>{l.proficiency}</strong></div>)}
+        <h3 className="section-title passport-title">Passport · Wilayah dunia</h3>
+        <div className="passport-grid">{['Indonesia','Asia','Afrika','Eropa','Amerika','Oseania','Kutub'].map(region=><div className="passport-stamp" key={region}><b>?</b><span>{region}</span></div>)}</div>
+        <p className="muted-note">Stamp muncul setelah lesson pertama di wilayah tersebut.</p>
         <div className="profile-bottom-space" />
       </aside>
     </div>

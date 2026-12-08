@@ -75,7 +75,7 @@ function Celestial({i,level,glow}:{i:number;level:number;glow:THREE.Texture}){
   const [hovered,hover]=useState(false)
   useCursor(hovered)
   const labels=useWorld(s=>s.labels)
-  const stage=stageFor(level)
+  const stage=Math.min(7,stageFor(level))
   const u=useMemo(()=>({sun:{value:i===0?1:0},t:{value:0},phase:{value:0}}),[i])
   u.phase.value=[0,.15,.3,.5,.67,.82,.97,1][stage]
   useFrame((_,dt)=>{if(!useWorld.getState().paused)u.t.value+=Math.min(dt,.08)})

@@ -1,4 +1,5 @@
 import { stageFor, type Domain, type Language } from './world'
+import { shipTier } from './rules'
 
 export type Point = [number, number, number]
 export type Selection = {
@@ -24,6 +25,7 @@ export function selectDomain(d:Domain):Selection {
     discoveries:d.discoveries,target:[d.position[0],.48,d.position[2]]}
 }
 export function selectLanguage(l:Language):Selection {
-  return {title:l.name+' voyage',subtitle:l.proficiency,stage:l.stage-1,description:'The vessel evolves with language proficiency.',
-    discoveries:[boats[l.stage-1]],target:[l.position[0],.32,l.position[2]]}
+  const tier=shipTier(l)
+  return {title:l.name+' voyage',subtitle:l.proficiency,stage:tier-1,description:'The vessel evolves with language proficiency.',
+    discoveries:[boats[Math.min(boats.length-1,tier-1)]],target:[l.position[0],.32,l.position[2]]}
 }

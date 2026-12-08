@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useWorld } from '../store/worldStore'
 import { stageFor, stages } from '../data/world'
+import { nextShipInfo, shipNames, shipTier } from '../data/rules'
 import { boats, selectDomain, selectLanguage, selectSky, skyNames } from '../data/objects'
 import { landmarkStages } from './Landmarks'
 
-function Slider({label,value,max=80,min=0,onChange}:{label:string;value:number;max?:number;min?:number;onChange:(v:number)=>void}) {
+function Slider({label,value,max=100,min=0,onChange}:{label:string;value:number;max?:number;min?:number;onChange:(v:number)=>void}) {
   return <label className="slider"><span>{label}</span><output>{value}</output>
     <input aria-label={label} type="range" min={min} max={max} value={value} onChange={e=>onChange(e.currentTarget.valueAsNumber)}/>
   </label>
@@ -17,9 +18,10 @@ function Inspect({close}:{close:()=>void}){
   const ship=w.languages.find(l=>s.title.toLowerCase().includes(l.name.toLowerCase()))
   const skyId=skyNames.indexOf(s.title)
   const level=domain?.level??[w.math,w.reading,...w.thinking][skyId]??0
-  const stage=ship?ship.stage-1:stageFor(level)
+  const tier=ship?shipTier(ship):0
+  const stage=ship?tier-1:stageFor(level)
   const series=domain?landmarkStages[domain.id]:ship?boats:undefined
-  const value=ship?ship.stage:level
+  const value=ship?tier:level
   function change(v:number){
     if(domain) w.setDomain(domain.id,v)
     else if(ship) w.setShip(ship.id,v)
@@ -31,11 +33,12 @@ function Inspect({close}:{close:()=>void}){
     <button className="x" onClick={close} aria-label="Close inspector">×</button>
     <span className="kicker">{domain?'Knowledge island':ship?'Language vessel':'Cognitive ability'}</span>
     <h2>{domain?.name??ship?.name??s.title}</h2>
-    <div className="stage-line"><span>{ship?ship.proficiency:'Level '+level}</span><span>Stage {ship?stage+1:stage} / {ship?8:7}</span></div>
+    <div className="stage-line"><span>{ship?ship.proficiency:'Level '+level}</span><span>Stage {ship?stage+1:stage} / {ship?6:9}</span></div>
     <div className="ticks" aria-hidden="true">{stages.map((n,i)=><i key={n} className={i<=stage?'on':''}/>)}</div>
-    {series&&<h3>{series[stage]}</h3>}
-    <Slider label={ship?'Simulate vessel stage':'Simulate level'} value={value} min={ship?1:0} max={ship?8:80} onChange={change}/>
-    {series&&stage<7&&<p className="next">Next · {series[stage+1]} {ship?'':'(level '+stages[stage+1]+')'}</p>}
+    {series&&<h3>{series[Math.min(stage,series.length-1)]}</h3>}
+    <Slider label={ship?'Simulate vessel tier':'Simulate level'} value={value} min={ship?1:0} max={ship?6:100} onChange={change}/>
+    {ship&&<p className="next">Next · {nextShipInfo(ship).nextStep} · {shipNames[nextShipInfo(ship).nextTier-1]}{nextShipInfo(ship).sameTier?' · masih tier yang sama':''}</p>}
+    {!ship&&series&&stage<9&&<p className="next">Next · {series[Math.min(stage+1,series.length-1)]} (level {stages[stage+1]})</p>}
     {!series&&<p className="next">{s.description}</p>}
   </motion.aside>
 }
@@ -55,7 +58,7 @@ function Playground({close}:{close:()=>void}){
       <button aria-pressed={w.labels} onClick={()=>w.set({labels:!w.labels})}>Labels</button>
       <button aria-pressed={w.paused} onClick={()=>w.set({paused:!w.paused})}>Pause motion</button></div>
     <h3>Knowledge islands</h3>{w.domains.map(d=><Slider key={d.id} label={d.name} value={d.level} onChange={v=>w.setDomain(d.id,v)}/>)}
-    <h3>Language vessels</h3>{w.languages.map(l=><Slider key={l.id} label={l.name} value={l.stage} min={1} max={8} onChange={v=>w.setShip(l.id,v)}/>)}
+    <h3>Language vessels</h3>{w.languages.map(l=><Slider key={l.id} label={l.name} value={shipTier(l)} min={1} max={6} onChange={v=>w.setShip(l.id,v)}/>)}
     <h3>Sky</h3>{skyNames.map((name,i)=><Slider key={name} label={name} value={levels[i]} onChange={v=>setSky(i,v)}/>)}
   </motion.aside>
 }
