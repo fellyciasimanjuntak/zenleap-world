@@ -101,40 +101,114 @@ function cottage(m: Miniature, masonry: boolean, variant: number, theme: Settlem
   m.box(0, eave + rise + .005, 0, .010, .009, depth + .029, theme.accent)
 }
 
-// changed by Cursor: tower max 4 lantai (marker 5) supaya skyline gak nutupin landmark
-function tower(m: Miniature, floors: number, spire: boolean, theme: SettlementTheme) {
-  const plinth = .010
-  footing(m, .158, .140, theme.plinth)
-  m.box(0, plinth + storey / 2, 0, .154, storey, .136, theme.facade)
-  m.box(0, plinth + .026, .070, .042, .048, .005, theme.ink)
-  m.box(0, plinth + .052, .076, .060, .006, .022, theme.accent)
-  for (const side of [-1,1]) {
-    m.box(side * .052, plinth + .034, .070, .030, .036, .006, theme.glass)
+// changed by Cursor: siluet tower beda per island, tinggi tetap pendek
+function industrialTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  const h = floors * storey
+  footing(m, .150, .136, theme.plinth)
+  m.box(0, h / 2 + .01, 0, .118, h, .110, theme.ink)
+  m.box(0, h / 2 + .01, .056, .090, h * .85, .018, theme.glass)
+  m.part('taper', [-.062, h * .55, -.02], [.028, h * .95, .028], theme.accent)
+  m.post(-.062, h * .95 + .02, -.02, .022, .018, theme.stone)
+  for (let i = 0; i < floors; i++) {
+    m.box(.048, .028 + i * storey, .0, .042, .030, .086, theme.facade)
   }
-  for (let floor = 1; floor < floors; floor++) {
-    const y = plinth + floor * storey
-    const inset = floor >= floors - 1 ? .018 : 0
-    const w = .142 - inset, d = .122 - inset
-    m.box(0, y + storey / 2, 0, w, storey, d, theme.glass)
-    for (const side of [-1, 1]) {
-      for (const [bay, x] of [-.034, 0, .034].entries()) {
-        m.box(x, y + .032, side * d / 2, .024, .030, .004,
-          (floor + bay + floors) % 5 === 0 ? theme.lit : theme.glass)
-      }
-      for (const z of [-.024,.024]) {
-        m.box(side * w / 2, y + .032, z, .004, .030, .024, theme.accent)
-      }
-      for (const end of [-1,1]) {
-        m.box(side * w / 2, y + storey / 2, end * d / 2, .006, storey, .006, theme.facade)
-      }
+  if (landmark) {
+    m.beam([-.062, h * .72, -.02], [.04, h * .88, .04], .006, theme.cedar)
+    m.box(.05, h * .78, .04, .028, .024, .028, theme.lit)
+  }
+}
+
+function observatoryTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  footing(m, .156, .148, theme.plinth)
+  for (let i = 0; i < floors; i++) {
+    const side = .148 - i * .016
+    m.part('drum', [0, .02 + i * storey + storey / 2, 0], [side / 2, storey, side / 2], i % 2 ? theme.stone : theme.masonry)
+  }
+  const cap = .02 + floors * storey
+  m.part('dome', [0, cap, 0], [.055, .048, .055], theme.glass)
+  m.part('hoop', [0, cap + .02, 0], [.052, .052, .052], theme.accent)
+  if (landmark) m.part('taper', [0, cap + .06, 0], [.012, .055, .012], theme.accent)
+}
+
+function canopyTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  const h = floors * storey
+  footing(m, .140, .132, theme.plinth)
+  m.part('drum', [0, h / 2 + .01, 0], [.042, h, .042], theme.timber)
+  for (let i = 0; i < floors; i++) {
+    const y = .04 + i * storey
+    const r = .070 - i * .008
+    m.part('drum', [0, y, 0], [r, .014, r], theme.cedar)
+    m.part('peak', [0, y + .028, 0], [r * 1.15, .040, r * 1.15], theme.straw)
+  }
+  if (landmark) {
+    for (const a of [0, 2.1, 4.2]) {
+      m.part('pebble', [Math.cos(a) * .055, h + .02, Math.sin(a) * .055], [.022, .018, .022], theme.accent)
     }
-    m.box(0, y, 0, w + .010, .007, d + .010, theme.facade)
   }
-  const cap = plinth + floors * storey
-  m.box(0, cap, 0, .132, .008, .112, theme.facade)
-  m.box(0, cap + .012, 0, .066, .020, .060, theme.accent)
-  m.box(0, cap + .024, 0, .048, .008, .046, theme.stone)
-  if (spire) m.post(0, cap + .052, 0, .0035, .048, theme.accent)
+}
+
+function clinicTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  const h = floors * storey
+  footing(m, .152, .140, theme.plinth)
+  m.part('drum', [0, h / 2 + .01, 0], [.068, h, .062], theme.facade)
+  for (let i = 0; i < floors; i++) {
+    const y = .03 + i * storey
+    m.part('drum', [0, y, .058], [.028, .028, .012], theme.glass)
+    m.box(0, y + .018, 0, .120, .008, .108, theme.stone)
+  }
+  const cap = .02 + floors * storey
+  m.part('dome', [0, cap, 0], [.070, .042, .064], theme.roofStone)
+  m.box(0, cap + .03, 0, .050, .010, .018, theme.accent)
+  m.box(0, cap + .03, 0, .014, .010, .048, theme.accent)
+  if (landmark) m.part('sphere', [0, cap + .055, 0], [.016, .016, .016], theme.lit)
+}
+
+function keepTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  const h = floors * storey
+  footing(m, .150, .140, theme.plinth)
+  m.box(0, h / 2 + .01, 0, .128, h, .118, theme.masonry)
+  m.box(0, .04, .062, .036, .055, .010, theme.ink)
+  for (let i = 1; i < floors; i++) {
+    for (const x of [-.034, .034]) {
+      m.box(x, .02 + i * storey + .02, .060, .024, .028, .008, theme.glass)
+    }
+  }
+  const cap = .02 + floors * storey
+  m.box(0, cap, 0, .138, .016, .128, theme.stone)
+  for (const x of [-.055, -.018, .018, .055]) for (const z of [-.048, .048]) {
+    m.box(x, cap + .018, z, .022, .028, .020, theme.masonry)
+  }
+  foldedRoof(m, .078, .140, cap + .02, .038, theme.roofStone)
+  if (landmark) m.post(0, cap + .08, 0, .004, .045, theme.accent)
+}
+
+function civicTower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  const h = floors * storey
+  footing(m, .156, .146, theme.plinth)
+  m.box(0, h / 2 + .01, 0, .120, h, .112, theme.facade)
+  for (let i = 0; i < 4; i++) {
+    const x = -.045 + i * .030
+    m.post(x, .05, .060, .008, h * .7, theme.stone)
+  }
+  m.box(0, h * .72, .060, .118, .014, .024, theme.accent)
+  for (let i = 1; i < floors; i++) {
+    m.box(0, .02 + i * storey, 0, .128, .008, .120, theme.stone)
+  }
+  const cap = .02 + floors * storey
+  m.box(0, cap, 0, .132, .014, .124, theme.masonry)
+  m.part('dome', [0, cap + .01, 0], [.058, .050, .058], theme.accent)
+  if (landmark) m.post(0, cap + .07, 0, .005, .040, theme.lit)
+}
+
+function tower(m: Miniature, floors: number, landmark: boolean, theme: SettlementTheme) {
+  switch (theme.tower) {
+    case 'industrial': return industrialTower(m, floors, landmark, theme)
+    case 'observatory': return observatoryTower(m, floors, landmark, theme)
+    case 'canopy': return canopyTower(m, floors, landmark, theme)
+    case 'clinic': return clinicTower(m, floors, landmark, theme)
+    case 'keep': return keepTower(m, floors, landmark, theme)
+    case 'civic': return civicTower(m, floors, landmark, theme)
+  }
 }
 
 export function drawSettlementBuilding(m: Miniature, shape: number, variant: number, civilizationId: string) {

@@ -1,6 +1,9 @@
-// changed by Cursor: tema visual per civilization biar tiap pulau punya ciri khas konsisten
+// changed by Cursor: tema visual + siluet tower beda per civilization
+export type TowerKind = 'industrial' | 'observatory' | 'canopy' | 'clinic' | 'keep' | 'civic'
+
 export type SettlementTheme = {
   id: string
+  tower: TowerKind
   cloth: string
   leather: string
   straw: string
@@ -24,7 +27,7 @@ export type SettlementTheme = {
 
 const themes: Record<string, SettlementTheme> = {
   'matter-energy': {
-    id: 'matter-energy',
+    id: 'matter-energy', tower: 'industrial',
     cloth: '#d9c4a0', leather: '#8a5a3a', straw: '#b8863a',
     wood: '#8d6a4c', timber: '#4a3428', cedar: '#7a4a32',
     stone: '#c8c2b6', masonry: '#7a7368',
@@ -34,7 +37,7 @@ const themes: Record<string, SettlementTheme> = {
     plinth: '#7a7870', marketA: '#d4a04a', marketB: '#3a8880',
   },
   'the-earth': {
-    id: 'the-earth',
+    id: 'the-earth', tower: 'observatory',
     cloth: '#d6c8a4', leather: '#8f6e48', straw: '#a8944a',
     wood: '#8a7350', timber: '#5a4632', cedar: '#8a6340',
     stone: '#d2c8b0', masonry: '#8a7e68',
@@ -44,7 +47,7 @@ const themes: Record<string, SettlementTheme> = {
     plinth: '#8a8478', marketA: '#b8a458', marketB: '#5a8a68',
   },
   'life-on-earth': {
-    id: 'life-on-earth',
+    id: 'life-on-earth', tower: 'canopy',
     cloth: '#d8d0a8', leather: '#7a6040', straw: '#8aaa58',
     wood: '#6a8a50', timber: '#4a5a32', cedar: '#6a7040',
     stone: '#c8d0b8', masonry: '#708060',
@@ -54,7 +57,7 @@ const themes: Record<string, SettlementTheme> = {
     plinth: '#6a7860', marketA: '#88b050', marketB: '#389878',
   },
   'human-life': {
-    id: 'human-life',
+    id: 'human-life', tower: 'clinic',
     cloth: '#f0dcc4', leather: '#c89468', straw: '#e0b878',
     wood: '#e8c8a0', timber: '#8a5848', cedar: '#c88860',
     stone: '#f2e6d8', masonry: '#c0a090',
@@ -64,7 +67,7 @@ const themes: Record<string, SettlementTheme> = {
     plinth: '#b8a090', marketA: '#f0b070', marketB: '#e89088',
   },
   'human-history': {
-    id: 'human-history',
+    id: 'human-history', tower: 'keep',
     cloth: '#e2c898', leather: '#a87848', straw: '#c9a24a',
     wood: '#c8a070', timber: '#644536', cedar: '#996342',
     stone: '#e2ceaa', masonry: '#aa8d73',
@@ -74,7 +77,7 @@ const themes: Record<string, SettlementTheme> = {
     plinth: '#8f928d', marketA: '#e7af58', marketB: '#38918a',
   },
   'human-society': {
-    id: 'human-society',
+    id: 'human-society', tower: 'civic',
     cloth: '#e8e0cc', leather: '#908070', straw: '#a8b0a0',
     wood: '#d0c8b8', timber: '#504848', cedar: '#787068',
     stone: '#f4eee4', masonry: '#989088',
