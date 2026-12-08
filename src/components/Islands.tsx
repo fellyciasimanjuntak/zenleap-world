@@ -7,15 +7,22 @@ import {
 } from 'three'
 import { stageFor, type Domain } from '../data/world'
 import { useWorld } from '../store/worldStore'
-import { buildCoast, randomSource, stripGeometry, terrainGeometry, type Coast } from './islandTerrain'
+import { brookPath, buildCoast, randomSource, stripGeometry, terrainGeometry, type Coast } from './islandTerrain'
 import { Landmarks, landmarkStages } from './Landmarks'
 import { Civilization } from './Civilization'
 import { gwsPhaseFromXp, settlementShape } from '../data/rules'
-import { brookPath, buildSettlementLayout, LANDMARK_DISTRICT, type SettlementPlot } from './settlementLayout'
+import { buildSettlementLayout, LANDMARK_DISTRICT, type SettlementPlot } from './settlementLayout'
 
 type Vec = [number,number,number]
 type Sample = {p:Vec; s:Vec; r:Vec; color:string}
-type Scatter = Record<'rocks'|'trunks'|'leaves'|'fronds'|'grass'|'pebbles',Sample[]>
+type Scatter = Record<'rocks'|'trunks'|'leaves'|'fronds'|'grass'|'pebbles'|'blooms',Sample[]>
+type TreeStyle = 'scrub'|'oak'|'mangrove'|'cypress'|'orchard'|'olive'
+type Biome = {
+  grass: string[]; shrub: string[]; rocks: string[]; pebbles: string[]
+  grassCount: number; treeCount: number; woodlandBonus: number
+  treeStyle: TreeStyle; trunk: string; ferns: number; reeds: number; blooms: number
+  bloomColors: string[]; skipCenter?: boolean; avoidBrook?: boolean
+}
 const tau=Math.PI*2
 const homesByPhase = [0, 1, 3, 6, 10] as const
 function soilGrain(){
@@ -33,19 +40,60 @@ function soilGrain(){
   return map
 }
 const soil=soilGrain()
-const shrubColors=['#476e59','#557955','#678755','#708b60','#7e986c']
-const grassColors=['#788c5d','#99a76c','#84965e','#778f65']
-const rocks=['#96948a','#979c92','#aea99d','#8a8b80','#a3a095']
 const pick=(values:string[], random:()=>number)=>values[Math.floor(random()*values.length)]
+const biomes: Record<string, Biome> = {
+  'matter-energy': {
+    grass:['#9a8d5a','#b09a62','#8a7b4e','#a89458'], shrub:['#6a6848','#7a7250','#8c7a45','#5c6048'],
+    rocks:['#8a7468','#9a8070','#6e6a68','#b08a68'], pebbles:['#c4b090','#a89880','#8a8078'],
+    grassCount:70, treeCount:2, woodlandBonus:0, treeStyle:'scrub', trunk:'#6a5848',
+    ferns:0, reeds:0, blooms:18, bloomColors:['#74c8ce','#b9e5df','#dca65e','#74b9aa'],
+  },
+  'the-earth': {
+    grass:['#6f8f58','#8fa86a','#7a965c','#9ab070'], shrub:['#4f7350','#628458','#73965e','#557848'],
+    rocks:['#809190','#9a8878','#6e7878','#b09a80'], pebbles:['#d2c4a4','#c0b090','#8a9a90'],
+    grassCount:210, treeCount:5, woodlandBonus:0, treeStyle:'oak', trunk:'#6e5640',
+    ferns:10, reeds:28, blooms:8, bloomColors:['#c66949','#e7af58','#74b9aa'],
+    avoidBrook:true,
+  },
+  'life-on-earth': {
+    grass:['#4f7a48','#6a9458','#55885a','#7aa060'], shrub:['#3a6848','#4e7c50','#5f8c58','#356850'],
+    rocks:['#6a8070','#819552','#598172','#8a9078'], pebbles:['#b8c4a0','#90a888','#c5b797'],
+    grassCount:160, treeCount:0, woodlandBonus:10, treeStyle:'mangrove', trunk:'#4a4030',
+    ferns:40, reeds:22, blooms:14, bloomColors:['#65a279','#e68b7f','#e7af58','#9bc26b'],
+  },
+  'human-life': {
+    grass:['#7a9458','#9aac68','#88a060','#6e8c55'], shrub:['#5a7848','#6e8c58','#82a060','#4e7040'],
+    rocks:['#9a9080','#aea99d','#8a8b80'], pebbles:['#d8d0b8','#c5b797','#b0a890'],
+    grassCount:140, treeCount:4, woodlandBonus:0, treeStyle:'orchard', trunk:'#7a5a38',
+    ferns:0, reeds:0, blooms:36, bloomColors:['#e68b7f','#e7af58','#f2dfbf','#74b9aa','#c66949'],
+  },
+  'human-history': {
+    grass:['#9a9458','#b0a868','#8a8450','#a89860'], shrub:['#5a6840','#6e7850','#4a5838','#7a8058'],
+    rocks:['#a98166','#b08b68','#8a7460','#cbab81'], pebbles:['#c8b898','#aea090','#908070'],
+    grassCount:120, treeCount:6, woodlandBonus:0, treeStyle:'olive', trunk:'#5a4838',
+    ferns:0, reeds:0, blooms:10, bloomColors:['#c66949','#dca65e','#8d6846'],
+  },
+  'human-society': {
+    grass:['#6e8c58','#88a068','#7a945c','#9ab070'], shrub:['#3b8984','#4e7860','#5a8a68','#356858'],
+    rocks:['#9b9283','#aea99d','#8a8b80'], pebbles:['#e8d9af','#c8b598','#ae987a'],
+    grassCount:150, treeCount:5, woodlandBonus:0, treeStyle:'cypress', trunk:'#4a4034',
+    ferns:0, reeds:0, blooms:22, bloomColors:['#3b8984','#74b9aa','#e7af58','#f7dca4'],
+  },
+}
 
 function scenery(coast:Coast, hasWoodland:boolean, occupied: SettlementPlot[]) {
-  const out:Scatter={rocks:[],trunks:[],leaves:[],fronds:[],grass:[],pebbles:[]}
+  const out:Scatter={rocks:[],trunks:[],leaves:[],fronds:[],grass:[],pebbles:[],blooms:[]}
   const rnd=randomSource(coast.seed), {id,point,height}=coast
+  const biome=biomes[id] ?? biomes['human-society']
+  const brook = biome.avoidBrook ? brookPath() : []
   function add(key:keyof Scatter,p:Vec,s:Vec,color:string,r:Vec=[0,0,0]) {
     out[key].push({p,s,r,color})
   }
   function hasSpace(x: number, z: number, radius: number) {
     return occupied.every(plot => Math.hypot(plot.x - x, plot.z - z) > plot.radius + radius + .012)
+  }
+  function clearOfBrook(x: number, z: number, radius: number) {
+    return brook.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > radius + .07)
   }
   // Patchy intertidal rock shelves alternate with open sand on the other shore.
   for(let cluster=0;cluster<6;cluster++){
@@ -53,62 +101,98 @@ function scenery(coast:Coast, hasWoodland:boolean, occupied: SettlementPlot[]) {
     for(let i=0;i<5;i++){
       const [x,z]=point(angle+(rnd()-.5)*.28,.92+rnd()*.14)
       const size=(i===0?.14:.045)+rnd()*.042
-      add('rocks',[x,Math.max(-size*.6,height(x,z)-size*.22),z],[size*1.3,size*.63,size],pick(rocks,rnd),[rnd()*.45,rnd()*tau,rnd()*.46])
+      add('rocks',[x,Math.max(-size*.6,height(x,z)-size*.22),z],[size*1.3,size*.63,size],pick(biome.rocks,rnd),[rnd()*.45,rnd()*tau,rnd()*.46])
     }
   }
   for(let i=0;i<60;i++){
     const [x,z]=point(rnd()*tau,.89+rnd()*.12), v=.009+rnd()*.018
-    add('pebbles',[x,height(x,z)+v*.1,z],[v*1.7,v*.58,v],pick(['#c3bcb0','#c5b797','#909e95'],rnd),[0,rnd()*tau,0])
+    add('pebbles',[x,height(x,z)+v*.1,z],[v*1.7,v*.58,v],pick(biome.pebbles,rnd),[0,rnd()*tau,0])
   }
-  const industrial=id==='matter-energy'
-  const wetland=id==='life-on-earth'
-  const earth=id==='the-earth'
-  for(let i=0;i<180;i++){
+  for(let i=0;i<biome.grassCount;i++){
     const [x,z]=point(rnd()*tau,.59+rnd()*.36)
     if(Math.abs(x)<1.05 && Math.abs(z)<.58) continue
     const y=height(x,z)
-    if(y<.055 || (industrial && rnd()>.30)) continue
-    if(earth && z>.45 && Math.abs(x)<.6) continue
+    if(y<.055) continue
+    if(!clearOfBrook(x,z,.04)) continue
     const v=.024+rnd()*.032
-    add('grass',[x,y-.005,z],[v,v*(1+rnd()),v],pick(grassColors,rnd),[0,rnd()*tau,0])
+    add('grass',[x,y-.005,z],[v,v*(1+rnd()),v],pick(biome.grass,rnd),[0,rnd()*tau,0])
   }
-  const treeCount=wetland?(hasWoodland?10:0):industrial?2:earth?5:3
+  const treeCount=biome.treeCount+(hasWoodland?biome.woodlandBonus:0)
   let placed=0
-  for(let attempt=0;attempt<150 && placed<treeCount;attempt++){
-    const [x,z]=point(rnd()*tau,.69+rnd()*.15)
+  for(let attempt=0;attempt<180 && placed<treeCount;attempt++){
+    const [x,z]=point(rnd()*tau,.66+rnd()*.18)
     if(Math.abs(x)<1.04 && Math.abs(z)<.63) continue
-    if(earth && z>.3 && Math.abs(x)<.6) continue
-    if(wetland && z>.36)continue
+    if(id==='life-on-earth' && z>.36) continue
+    if(!clearOfBrook(x,z,.12)) continue
     const y=height(x,z)
-    if(y<.135)continue
-    const size=.72+rnd()*.5, h=size*(wetland?.26:.20)
-    const crown=h*.60
-    // Keep entire trees together, retaining the same seeded canopy on nearby free ground.
-    const addTreePart = hasSpace(x, z, 1.85 * crown) ? add : () => {}
-    addTreePart('trunks',[x,y+h*.51,z],[.021*size,h*1.05,.024*size],'#74614b',[.04,rnd()*tau,.025])
-    const yaw=rnd()*tau
-    const crownColor=pick(shrubColors,rnd)
-    for(let j=0;j<5;j++){
-      const a=j/4*tau+yaw, spread=j===4?0:.55*crown
-      const cy=y+h+(j===4?crown*.62:Math.sin(a)*.026)
-      addTreePart('leaves',[x+Math.cos(a)*spread,cy,z+Math.sin(a)*spread],[crown*(.77+rnd()*.12),crown*(.69+rnd()*.2),crown*.85],j===4?pick(['#799465','#7e9566','#6c8c66'],rnd):crownColor,[rnd()*.25,rnd()*tau,rnd()*.22])
-      for(let k=0;k<3;k++){
-        const b=a+k*2.1, reach=crown*.47
-        addTreePart('leaves',[x+Math.cos(a)*spread+Math.cos(b)*reach,cy+crown*(.3+.15*Math.sin(b)),z+Math.sin(a)*spread+Math.sin(b)*reach],
-          [crown*.51,crown*(.39+.14*rnd()),crown*.55],pick(shrubColors,rnd),[0,b,.23])
+    if(y<.135) continue
+    const size=.68+rnd()*.52
+    const style=biome.treeStyle
+    const h=size*(style==='mangrove'?.26:style==='cypress'?.34:style==='scrub'?.14:.20)
+    const crown=h*(style==='cypress'?.28:style==='scrub'?.85:.60)
+    const addTreePart = hasSpace(x, z, 1.85 * Math.max(crown,.08)) ? add : () => {}
+    if(style==='cypress'){
+      addTreePart('trunks',[x,y+h*.52,z],[.016*size,h*1.08,.016*size],biome.trunk,[.02,rnd()*tau,.02])
+      for(let j=0;j<4;j++){
+        const t=j/3, cy=y+h*.35+t*h*.7, r=crown*(1.1-t*.7)
+        addTreePart('leaves',[x,cy,z],[r*.55,r*1.15,r*.55],pick(biome.shrub,rnd),[0,rnd()*tau,0])
+      }
+    } else if(style==='scrub'){
+      addTreePart('trunks',[x,y+h*.4,z],[.028*size,h*.7,.03*size],biome.trunk,[.08,rnd()*tau,.05])
+      for(let j=0;j<4;j++){
+        const a=j/4*tau+rnd(), spread=.35*crown
+        addTreePart('leaves',[x+Math.cos(a)*spread,y+h*.7,z+Math.sin(a)*spread],
+          [crown*.9,crown*.55,crown*.9],pick(biome.shrub,rnd),[rnd()*.4,rnd()*tau,rnd()*.3])
+      }
+    } else if(style==='olive' || style==='orchard'){
+      addTreePart('trunks',[x,y+h*.48,z],[.018*size,h,.02*size],biome.trunk,[.03,rnd()*tau,.02])
+      const yaw=rnd()*tau
+      for(let j=0;j<(style==='orchard'?6:4);j++){
+        const a=j/(style==='orchard'?5:3)*tau+yaw, spread=.4*crown
+        addTreePart('leaves',[x+Math.cos(a)*spread,y+h+crown*.35,z+Math.sin(a)*spread],
+          [crown*.7,crown*(style==='orchard'?.5:.65),crown*.7],pick(biome.shrub,rnd),[0,a,.15])
+      }
+      addTreePart('leaves',[x,y+h+crown*.55,z],[crown*.85,crown*.7,crown*.85],pick(biome.shrub,rnd),[0,yaw,0])
+    } else {
+      addTreePart('trunks',[x,y+h*.51,z],[.021*size,h*1.05,.024*size],biome.trunk,[.04,rnd()*tau,.025])
+      const yaw=rnd()*tau
+      const crownColor=pick(biome.shrub,rnd)
+      for(let j=0;j<5;j++){
+        const a=j/4*tau+yaw, spread=j===4?0:.55*crown
+        const cy=y+h+(j===4?crown*.62:Math.sin(a)*.026)
+        addTreePart('leaves',[x+Math.cos(a)*spread,cy,z+Math.sin(a)*spread],[crown*(.77+rnd()*.12),crown*(.69+rnd()*.2),crown*.85],j===4?pick(biome.grass,rnd):crownColor,[rnd()*.25,rnd()*tau,rnd()*.22])
+        for(let k=0;k<3;k++){
+          const b=a+k*2.1, reach=crown*.47
+          addTreePart('leaves',[x+Math.cos(a)*spread+Math.cos(b)*reach,cy+crown*(.3+.15*Math.sin(b)),z+Math.sin(a)*spread+Math.sin(b)*reach],
+            [crown*.51,crown*(.39+.14*rnd()),crown*.55],pick(biome.shrub,rnd),[0,b,.23])
+        }
       }
     }
     placed++
   }
-  if(wetland){
-    for(let i=0;i<36;i++){
-      const [x,z]=point(.77+rnd()*1.67,.7+rnd()*.16)
-      const y=height(x,z),size=.044+rnd()*.062
-      if(y<.012) continue
-      add('fronds',[x,y,z],[size,size,size],pick(['#567e57','#6b8752','#768f5a'],rnd),[0,rnd()*tau,0])
-    }
+  for(let i=0;i<biome.ferns;i++){
+    const [x,z]=point(id==='life-on-earth'?.77+rnd()*1.67:rnd()*tau,.62+rnd()*.16)
+    const y=height(x,z),size=.044+rnd()*.062
+    // Keep fronds on solid bank — creek cuts and open water make them float.
+    if(y<.07 || !clearOfBrook(x,z,.05)) continue
+    add('fronds',[x,y,z],[size,size,size],pick(biome.shrub,rnd),[0,rnd()*tau,0])
   }
-  for (const kind of ['rocks', 'pebbles', 'grass', 'fronds'] as const) {
+  for(let i=0;i<biome.reeds;i++){
+    const [x,z]=point(rnd()*tau,.74+rnd()*.12)
+    const y=height(x,z)
+    if(y<.06 || y>.18) continue
+    if(!clearOfBrook(x,z,.03) && rnd()>.35) continue
+    const size=.035+rnd()*.05
+    add('fronds',[x,y,z],[size*.7,size*1.35,size*.7],pick(biome.grass,rnd),[0,rnd()*tau,.12])
+  }
+  for(let i=0;i<biome.blooms;i++){
+    const [x,z]=point(rnd()*tau,.62+rnd()*.28)
+    const y=height(x,z)
+    if(y<.08 || !clearOfBrook(x,z,.04) || !hasSpace(x,z,.04)) continue
+    const v=.018+rnd()*.02
+    add('blooms',[x,y+v*.4,z],[v,v*.7,v],pick(biome.bloomColors,rnd),[rnd()*.5,rnd()*tau,rnd()*.4])
+  }
+  for (const kind of ['rocks', 'pebbles', 'grass', 'fronds', 'blooms'] as const) {
     out[kind] = out[kind].filter(({p, s}) => hasSpace(p[0], p[2], Math.max(...s)))
   }
   return out
@@ -158,7 +242,8 @@ function Ecology({coast,woodland,occupied}:{coast:Coast;woodland:boolean;occupie
   const plants=useMemo(()=>scenery(coast,woodland,occupied),[coast,woodland,occupied])
   const geometries=useMemo(()=>({
     rocks:new DodecahedronGeometry(1,0),trunks:new CylinderGeometry(.64,1,1,7),
-    leaves:new IcosahedronGeometry(1,1),grass:bladeCluster(false),fronds:bladeCluster(true)
+    leaves:new IcosahedronGeometry(1,1),grass:bladeCluster(false),fronds:bladeCluster(true),
+    blooms:new IcosahedronGeometry(1,0)
   }),[])
   useEffect(()=>()=>Object.values(geometries).forEach(g=>g.dispose()),[geometries])
   return <group>
@@ -168,16 +253,18 @@ function Ecology({coast,woodland,occupied}:{coast:Coast;woodland:boolean;occupie
     <Batch geometry={geometries.leaves} samples={plants.leaves} shadow/>
     <Batch geometry={geometries.grass} samples={plants.grass} double/>
     <Batch geometry={geometries.fronds} samples={plants.fronds} double/>
+    <Batch geometry={geometries.blooms} samples={plants.blooms}/>
   </group>
 }
 
 function Brook({coast}:{coast:Coast}){
   const geometry=useMemo(()=>{
     const path=brookPath()
-    return stripGeometry(coast,path,path.map((_,i)=>.024+.023*Math.sin(i/60*5)**2),.007)
+    // Sit slightly inside the carved channel so the strip never floats over sand.
+    return stripGeometry(coast,path,path.map((_,i)=>.028+.02*Math.sin(i/60*5)**2),.004)
   },[coast])
   useEffect(()=>()=>geometry.dispose(),[geometry])
-  return <mesh geometry={geometry}><meshPhysicalMaterial color="#67b7cd" emissive="#276f89" emissiveIntensity={.16} roughness={.23} side={DoubleSide}/></mesh>
+  return <mesh geometry={geometry}><meshPhysicalMaterial color="#5aaec8" emissive="#1f5f78" emissiveIntensity={.12} roughness={.28} side={DoubleSide}/></mesh>
 }
 
 function CoastBreakers({coast}:{coast:Coast}){

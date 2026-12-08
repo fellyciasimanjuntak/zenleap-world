@@ -31,11 +31,57 @@ export const earth: Unlock[] = [
       m.beam([.218,.245,.069],[.31,.263,.074],.021,p.brass)
     })
   }},
-  {name:'River gauge and footbridge', build(m) {
-    m.at(.208,0,.17,-.36,() => {
-      boardwalk(m,.412,.116)
-      m.post(.174,.205,-.075,.015,.405,p.limestoneLight)
-      for(let i=0;i<6;i++) m.box(.176,.12+i*.043,-.063,.027,.009,.012,p.clay)
+  {name:'Tide pier into the sea', build(m) {
+    // High +Z lands near the southern shore after LANDMARK_DISTRICT scale/offset.
+    m.at(.15,-.12,1.55,0,() => {
+      for(let i=0;i<14;i++) m.box(0,.06,i*.055-.35,.2,.035,.05,i%2?p.cedar:'#8a6540')
+      for(const z of [-.32,-.1,.12,.34]) {
+        for(const x of [-.08,.08]) m.post(x,-.2,z,.016,.42,p.timber)
+      }
+      m.box(0,.12,.42,.16,.06,.14,p.cedar)
+      m.post(0,.28,.42,.025,.28,p.limestoneLight)
+      for(let i=0;i<5;i++) m.box(0,.18+i*.04,.44,.035,.01,.016,p.clay)
+      m.part('sphere',[0,.05,.55],[.06,.025,.07],p.water)
+    })
+  }},
+  {name:'Volcanic cone observatory', build(m) {
+    m.at(.55,0,-.05,.15,() => {
+      // Broad stratified cone — readable as a volcano from overview distance.
+      for(let i=0;i<6;i++) {
+        const t=i/5, r=.34-t*.22, y=.05+i*.11
+        m.part('drum',[0,y,0],[r,.12,r],
+          ['#7a4a38','#8f553f','#a45f44','#6a3d32','#4a2c28','#2e1e1c'][i])
+      }
+      m.part('peak',[0,.78,0],[.14,.22,.14],'#241818')
+      m.part('dome',[0,.72,0],[.09,.05,.09],'#1a1210')
+      m.part('sphere',[0,.78,0],[.07,.045,.07],p.coral)
+      m.part('crystal',[0,.9,0],[.045,.16,.045],'#e49368')
+      m.part('crystal',[.04,.86,-.03],[.028,.1,.028],p.mustard)
+      rock(m,[-.28,.04,.18],[.1,.06,.08],'#6a4538')
+      rock(m,[.26,.03,.14],[.09,.05,.07],'#8a5540')
+      m.at(-.32,0,.22,0,() => {
+        stoneBase(m,.18,.14)
+        m.box(0,.14,0,.16,.16,.12,p.slate)
+        m.box(0,.22,.065,.05,.06,.02,p.glass)
+      })
+    })
+  }},
+  {name:'Planetary globe pavilion', build(m) {
+    m.at(-.72,0,.05,.15,() => {
+      stoneBase(m,.42,.34)
+      m.post(0,.09,0,.14,.07,p.masonry)
+      for(let i=0;i<8;i++) {
+        const a=i*Math.PI/4
+        m.beam([Math.cos(a)*.2,.02,Math.sin(a)*.2],[0,.26,0],.01,p.brass)
+      }
+      // Oversized globe so it reads from overview distance.
+      m.part('sphere',[0,.48,0],[.2,.2,.2],'#2f6f84')
+      m.part('sphere',[0,.52,.05],[.14,.12,.1],'#4f9a62')
+      m.part('sphere',[-.07,.46,-.04],[.09,.07,.07],'#c8b070')
+      m.part('sphere',[.08,.5,.02],[.05,.04,.06],'#d9c49a')
+      m.part('hoop',[0,.48,0],[.22,.22,.22],p.brass,[.35,0,.15])
+      m.part('hoop',[0,.48,0],[.22,.22,.22],p.copper,[1.15,.55,0])
+      m.post(0,.7,0,.018,.05,p.brass)
     })
   }},
   {name:'Geology sampling station', build(m) {
@@ -47,12 +93,6 @@ export const earth: Unlock[] = [
         m.post(-.099+i*.062,h+.05,0,.039,.016,p.chalk)
       }
     })
-  }},
-  {name:'Tectonics observatory', build(m) {
-    m.at(.70,0,.205,.27,() => {
-      house(m,.31,.235,.19,p.slate,'#b8aca2')
-      m.part('crystal',[.078,.326,-.032],[.068,.22,.068],p.dark)
-    },.83)
   }},
   {name:'Weather mast', build(m) {
     m.at(-.465,0,-.25,.12,() => {
@@ -67,18 +107,21 @@ export const earth: Unlock[] = [
       }
     })
   }},
-  {name:'Climate instruments gallery', build(m) {
-    m.at(-.78,0,.232,.245,() => {
-      rotunda(m,.149,.205)
-      m.part('sphere',[0,.431,0],[.07,.071,.07],p.glassLight)
-    })
-  }},
-  {name:'Earth systems institute', build(m) {
-    m.at(-.043,0,-.305,-.13,() => {
+  {name:'Cliffside earth systems institute', build(m) {
+    m.at(-.04,0,-.28,-.1,() => {
       house(m,.46,.244,.35,p.slate,p.chalk)
       m.at(.19,.305,-.023,0,() => rotunda(m,.093,.133))
     },.80)
-  }},
+    // Glass wing on stilts reaching the southern waterline.
+    m.at(.2,-.14,1.62,.2,() => {
+      for(const x of [-.14,.14]) for(const z of [-.12,.08,.32,.52]) m.post(x,-.22,z,.018,.5,p.timber)
+      m.box(0,.12,.2,.32,.05,.72,p.cedar)
+      m.box(0,.26,.2,.28,.2,.66,p.glass)
+      m.box(0,.38,.2,.34,.04,.72,p.patina)
+      m.part('sphere',[0,.18,.55],[.08,.04,.09],p.water)
+      for(let i=0;i<5;i++) m.box(-.1+i*.05,.22,.48,.025,.14,.012,p.chalk)
+    })
+  }}
 ]
 
 function specimen(m: Miniature, x: number, z: number, height: number, hue: string) {
@@ -155,6 +198,14 @@ export const ecology: Unlock[] = [
   {name:'Linked habitat boardwalks', build(m) {
     m.at(.03,0,-.24,.055,() => boardwalk(m,.63,.106))
     m.at(.38,0,-.18,-.385,() => boardwalk(m,.26,.106))
+    // Seaward spur that steps off the marsh into open water.
+    m.at(.1,-.1,1.5,.05,() => {
+      for(let i=0;i<12;i++) m.box(0,.05,i*.05-.28,.18,.03,.045,i%2?p.cedar:'#7a5a38')
+      for(const z of [-.24,-.02,.2,.4]) for(const x of [-.07,.07]) m.post(x,-.18,z,.012,.4,p.timber)
+      m.part('sphere',[0,.04,.48],[.05,.02,.06],p.water)
+      specimen(m,-.09,.3,.12,'#4e845b')
+      specimen(m,.08,.22,.1,'#65a279')
+    })
   }},
   {name:'Botanical conservatory', build(m) {
     m.at(-.675,0,.223,.25,() => {

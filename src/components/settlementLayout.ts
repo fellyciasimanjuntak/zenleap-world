@@ -1,4 +1,4 @@
-import type { Coast } from './islandTerrain'
+import { brookPath, type Coast } from './islandTerrain'
 
 // The rear terrace contains the complete landmark collection, including the
 // mill wheel's full sweep. Reserving it before unlocks keeps old houses in place.
@@ -8,6 +8,7 @@ export type SettlementPlot = {
   x: number; y: number; z: number; yaw: number; scale: number; radius: number
 }
 export type SettlementLayout = { plots: SettlementPlot[]; marker?: SettlementPlot }
+export { brookPath }
 const lotCount = 11 // ten residences and a civic square
 const streetGap = .060
 const districtGap = .042
@@ -16,12 +17,6 @@ const terrainProbes = Array.from({ length: 24 }, (_, i) => {
   return [Math.cos(angle), Math.sin(angle)] as const
 })
 
-export function brookPath(): [number, number][] {
-  return Array.from({ length: 61 }, (_, i) => {
-    const t = i / 60
-    return [-.73 + t * .96 + Math.sin(t * 9) * .045, .62 + t * .49 + .048 * Math.sin(t * 11)]
-  })
-}
 const brook = brookPath()
 
 function districtDistance(x: number, z: number) {
