@@ -6,7 +6,7 @@ function Bar({ value, color='yellow' }: { value:number; color?:'yellow'|'green'|
   return <span className={'profile-bar '+color}><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></span>
 }
 
-export function ProfileOverview({ children, onFullscreen }: { children: ReactNode; onFullscreen:()=>void }) {
+export function ProfileOverview({ children, onFullscreen, onDeveloper }: { children: ReactNode; onFullscreen:()=>void; onDeveloper:()=>void }) {
   const w=useWorld()
   const [tab,setTab]=useState<'sky'|'islands'|'civilization'|'ships'|'passport'>('sky')
   const statsRef=useRef<HTMLElement>(null)
@@ -24,7 +24,7 @@ export function ProfileOverview({ children, onFullscreen }: { children: ReactNod
       <button className="edit-profile">Edit profile</button>
     </div>
     <div className="profile-card">
-      <div className="profile-scene" id="profile-scene-slot">{children}</div>
+      <div className="profile-scene" id="profile-scene-slot">{children}<button className="profile-dev-button" onClick={onDeveloper}>Developer playground</button></div>
       <aside className="profile-stats" ref={statsRef}>
         <h1>Dunia Bila</h1>
         <p className="profile-intro">Tiap skill yang lo selesaiin ngebentuk dunia ini. Bintang makin terang, pulau makin tinggi, laut makin dalam.</p>

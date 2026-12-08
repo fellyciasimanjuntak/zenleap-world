@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useWorld } from '../store/worldStore'
 import { stageFor, stages } from '../data/world'
@@ -62,8 +62,9 @@ function Playground({close}:{close:()=>void}){
     <h3>Sky</h3>{skyNames.map((name,i)=><Slider key={name} label={name} value={levels[i]} onChange={v=>setSky(i,v)}/>)}
   </motion.aside>
 }
-export function WorldHUD({overview,onFullscreen}:{overview:()=>void;onFullscreen:()=>void}){
-  const w=useWorld(),[lab,showLab]=useState(false),[index,showIndex]=useState(false)
+export function WorldHUD({overview,onFullscreen,developerOpen=false,onDeveloperChange}:{overview:()=>void;onFullscreen:()=>void;developerOpen?:boolean;onDeveloperChange?:(open:boolean)=>void}){
+  const w=useWorld(),[lab,showLab]=useState(developerOpen),[index,showIndex]=useState(false)
+  useEffect(()=>{if(developerOpen) showLab(true)},[developerOpen])
   const home=()=>{showIndex(false);showLab(false);overview()}
   function pick(s:NonNullable<typeof w.selected>){showIndex(false);showLab(false);w.set({selected:s})}
   return <>
@@ -78,7 +79,7 @@ export function WorldHUD({overview,onFullscreen}:{overview:()=>void;onFullscreen
       <h3>Sky</h3>{skyNames.map((n,i)=><button key={n} onClick={()=>pick(selectSky(i,[w.math,w.reading,...w.thinking][i]))}>{n}</button>)}
     </div>}
     <footer><div className="dock"><button aria-expanded={index} onClick={()=>{showIndex(!index);showLab(false)}}>World index</button>
-      <button aria-expanded={lab} onClick={()=>{showLab(!lab);showIndex(false)}}>Developer playground</button></div>
+      <button aria-expanded={lab} onClick={()=>{showLab(!lab);showIndex(false);onDeveloperChange?.(!lab)}}>Developer playground</button></div>
       <span className="hint">Drag to orbit · Scroll to zoom</span></footer>
   </>
 }
