@@ -13,6 +13,9 @@ export function settlementShape(level: number) { return Math.min(4, Math.floor(M
 export const settlementNames = ['Tenda','Gubuk','Rumah kayu','Rumah batu','Gedung'] as const
 export function settlementPhase(gwsLevel: number, hasGwsXp = gwsLevel > 0) { return !hasGwsXp ? 0 : 1 + Math.min(3, Math.floor(Math.max(0, gwsLevel) / 25)) }
 export const settlementPhaseNames = ['Belum ada bangunan','Sendiri','Kelompok','Permukiman','Pusat ramai'] as const
+export const gwsCourses = ['Communication','Problem Solving','Decision Making','Business','Marketing'] as const
+export function gwsLevelFromXp(xp: Record<string, number>) { const values=gwsCourses.map(course=>Math.max(0,xp[course]??0)); return levelFromXp(values.reduce((sum,value)=>sum+value,0)/gwsCourses.length) }
+export function gwsPhaseFromXp(xp: Record<string, number>) { const total=gwsCourses.reduce((sum,course)=>sum+Math.max(0,xp[course]??0),0); return settlementPhase(gwsLevelFromXp(xp),total>0) }
 export function areaFactor(radius: number) { return Math.min(1.6, Math.max(.8, (radius / .3) ** 2)) }
 export const languageSpans: Record<LanguageScale, number> = { CEFR: 6, JLPT: 6, TOPIK: 6, HSK: 9 }
 export function shipTier(language: LanguageStep) { return Math.min(6, Math.max(1, Math.ceil(6 * ((language.index + 1) / languageSpans[language.scale])))) }

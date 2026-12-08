@@ -214,7 +214,7 @@ export function Island({d}:{d:Domain}){
     <CoastBreakers coast={coast}/>
     {d.id==='the-earth' && stage>=2 && <Brook coast={coast}/>}
     <group position-y={.27}><Landmarks domain={d} stage={stage}/></group>
-    {d.id==='human-society'&&<group position-y={.27}><Civilization/></group>}
+    {!d.locked&&<group position-y={.27}><Civilization islandLevel={d.level}/></group>}
     {(labels||hovered) && <Html center position={[0,1.32,0]} style={{pointerEvents:'none'}}><span className="tag">{d.name}</span></Html>}
   </group>
 }
