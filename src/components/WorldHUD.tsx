@@ -59,6 +59,7 @@ function Playground({close}:{close:()=>void}){
       <button aria-pressed={w.paused} onClick={()=>w.set({paused:!w.paused})}>Pause motion</button></div>
     <h3>Knowledge islands</h3>{w.domains.map(d=><Slider key={d.id} label={d.name} value={d.level} onChange={v=>w.setDomain(d.id,v)}/>)}
     <h3>Language vessels</h3>{w.languages.map(l=><Slider key={l.id} label={l.name} value={shipTier(l)} min={1} max={6} onChange={v=>w.setShip(l.id,v)}/>)}
+    <h3>Peradaban · General Working Skills</h3><Slider label="Kota" value={w.gwsLevel} max={100} onChange={v=>w.setGws(v)}/>
     <h3>Sky</h3>{skyNames.map((name,i)=><Slider key={name} label={name} value={levels[i]} onChange={v=>setSky(i,v)}/>)}
   </motion.aside>
 }

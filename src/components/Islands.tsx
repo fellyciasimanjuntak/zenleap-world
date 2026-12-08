@@ -9,6 +9,7 @@ import { stageFor, type Domain } from '../data/world'
 import { useWorld } from '../store/worldStore'
 import { buildCoast, randomSource, stripGeometry, terrainGeometry, type Coast } from './islandTerrain'
 import { Landmarks, landmarkStages } from './Landmarks'
+import { Civilization } from './Civilization'
 
 type Vec = [number,number,number]
 type Sample = {p:Vec; s:Vec; r:Vec; color:string}
@@ -213,6 +214,7 @@ export function Island({d}:{d:Domain}){
     <CoastBreakers coast={coast}/>
     {d.id==='the-earth' && stage>=2 && <Brook coast={coast}/>}
     <group position-y={.27}><Landmarks domain={d} stage={stage}/></group>
+    {d.id==='human-society'&&<group position-y={.27}><Civilization/></group>}
     {(labels||hovered) && <Html center position={[0,1.32,0]} style={{pointerEvents:'none'}}><span className="tag">{d.name}</span></Html>}
   </group>
 }
