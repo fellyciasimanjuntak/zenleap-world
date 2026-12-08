@@ -49,14 +49,14 @@ export default function App(){
   return <main className={full?'is-fullscreen':''}>
     {!full&&<ProfileOverview onFullscreen={toggleFullscreen} onDeveloper={()=>setDeveloper(true)}><div className="world-viewport" ref={viewport}>
       <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
-        gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
+        gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
         <color attach="background" args={['#0d192c']}/>
         <Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
       </Canvas>
       <WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
     </div></ProfileOverview>}
     {full&&<div className="world-viewport" ref={viewport}>
-      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
+      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
         <color attach="background" args={['#0d192c']}/><Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
       </Canvas><WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
     </div>}
