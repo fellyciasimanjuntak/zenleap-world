@@ -9,8 +9,9 @@ export type SettlementPlot = {
 }
 export type SettlementLayout = { plots: SettlementPlot[]; marker?: SettlementPlot }
 const lotCount = 11 // ten residences and a civic square
-const streetGap = .060
-const districtGap = .042
+// changed by Cursor: jarak antar lot + ke landmark diperbesar biar layout gak saling nutup
+const streetGap = .072
+const districtGap = .078
 const terrainProbes = Array.from({ length: 24 }, (_, i) => {
   const angle = i * Math.PI / 12
   return [Math.cos(angle), Math.sin(angle)] as const

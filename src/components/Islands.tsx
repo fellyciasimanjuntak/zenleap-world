@@ -231,7 +231,7 @@ export function Island({d}:{d:Domain}){
     <group position={[0,.27,LANDMARK_DISTRICT.z]} scale={LANDMARK_DISTRICT.scale}>
       <Landmarks domain={d} stage={stage}/>
     </group>
-    {settled && <Civilization plots={plots} marker={marker} phase={phase} shape={shape}/>}
+    {settled && <Civilization plots={plots} marker={marker} phase={phase} shape={shape} civilizationId={d.id}/>}
     {(labels||hovered) && <Html center position={[0,1.32,0]} style={{pointerEvents:'none'}}><span className="tag">{d.name}</span></Html>}
   </group>
 }

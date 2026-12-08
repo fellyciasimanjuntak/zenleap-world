@@ -8,20 +8,22 @@ type Props = {
   marker: SettlementPlot | null
   shape: number
   phase: number
+  civilizationId: string
 }
 
-export function Civilization({ plots, marker, shape, phase }: Props) {
+// changed by Cursor: pass civilizationId biar tema gedung konsisten per pulau
+export function Civilization({ plots, marker, shape, phase, civilizationId }: Props) {
   const geometry = useMemo(() => {
     const district = new Miniature()
     function buildOn(plot: SettlementPlot, draw: () => void) {
       district.at(plot.x, plot.y, plot.z, plot.yaw, draw, plot.scale)
     }
     plots.forEach((plot, index) => {
-      buildOn(plot, () => drawSettlementBuilding(district, shape, index))
+      buildOn(plot, () => drawSettlementBuilding(district, shape, index, civilizationId))
     })
-    if (marker) buildOn(marker, () => drawSettlementMarker(district, shape, phase))
+    if (marker) buildOn(marker, () => drawSettlementMarker(district, shape, phase, civilizationId))
     return district.geometry()
-  }, [plots, marker, shape, phase])
+  }, [plots, marker, shape, phase, civilizationId])
   useEffect(() => () => geometry.dispose(), [geometry])
 
   return <mesh geometry={geometry} castShadow receiveShadow>
