@@ -23,7 +23,7 @@ export const earth: Unlock[] = [
   }},
   {name:'Topographic survey camp', build(m) {
     m.at(-.27,0,.19,-.17,() => {
-      house(m,.33,.24,.17,p.patina,'#d9be8d')
+      m.at(0,0,0,0,() => house(m,.33,.24,.17,p.patina,'#d9be8d'),.82)
       for(let i=0;i<3;i++) {
         const a=i*Math.PI*2/3
         m.beam([.264+Math.cos(a)*.07,.014,.071+Math.sin(a)*.07],[.264,.235,.071],.012,p.cedar)
@@ -52,7 +52,7 @@ export const earth: Unlock[] = [
     m.at(.70,0,.205,.27,() => {
       house(m,.31,.235,.19,p.slate,'#b8aca2')
       m.part('crystal',[.078,.326,-.032],[.068,.22,.068],p.dark)
-    })
+    },.83)
   }},
   {name:'Weather mast', build(m) {
     m.at(-.465,0,-.25,.12,() => {
@@ -77,7 +77,7 @@ export const earth: Unlock[] = [
     m.at(-.043,0,-.305,-.13,() => {
       house(m,.46,.244,.35,p.slate,p.chalk)
       m.at(.19,.305,-.023,0,() => rotunda(m,.093,.133))
-    })
+    },.80)
   }},
 ]
 

@@ -48,6 +48,7 @@ export function randomSource(seed:number) {
   }
 }
 const segments = 144
+const terrainRings = [.12,.24,.36,.48,.56,.62,.68,.72,.76,.80,.835,.865,.895,.925,.95,.973,.992,1.015,1.045,1.085,1.145]
 const smooth = MathUtils.smoothstep
 function groundGrain(x:number, z:number, phase:number) {
   return (.48*Math.sin(x*7.9+z*5.6+phase)+.3*Math.cos(x*18-z*13+phase)+.22*Math.sin(x*34+z*29))
@@ -103,15 +104,43 @@ export function buildCoast(id:string) {
     }
     return elevation
   }
-  return {id,palette,phase,seed,segments,radius,point,height}
+  const spokes = radii.map((r, index) => {
+    const angle = tau * index / segments
+    return { x: r * Math.cos(angle), z: r * Math.sin(angle) }
+  })
+  const elevations = terrainRings.map(r => spokes.map(s => height(s.x * r, s.z * r)))
+
+  // Use the rendered triangle directly under the road. The analytical hill can
+  // differ from its mesh between rings, especially along the banks of a creek.
+  function surfaceHeight(x: number, z: number) {
+    const angle = Math.atan2(z, x)
+    const i = Math.floor((angle < 0 ? angle + tau : angle) * segments / tau) % segments
+    const j = (i + 1) % segments
+    const left = spokes[i], right = spokes[j]
+    const det = left.x * right.z - right.x * left.z
+    const u = (x * right.z - z * right.x) / det
+    const v = (z * left.x - x * left.z) / det
+    const r = u + v
+    const ring = terrainRings.findIndex(outer => outer >= r)
+    if (ring < 0) return height(x, z)
+    const outer = terrainRings[ring], top = elevations[ring]
+    if (ring === 0) return .27 + ((top[i] - .27) * u + (top[j] - .27) * v) / outer
+    const inner = terrainRings[ring - 1], base = elevations[ring - 1]
+    const t = (r - inner) / (outer - inner)
+    const edge = v - t * outer
+    if (edge <= 0) {
+      return (1 - t) * base[i] + t * top[i] + v / outer * (top[j] - top[i])
+    }
+    return (1 - t) * base[i] + t * top[j] + edge / inner * (base[j] - base[i])
+  }
+  return {id,palette,phase,seed,segments,radius,point,height,surfaceHeight,spokes,elevations}
 }
 
 export function terrainGeometry(coast:Coast) {
-  const {segments:n,palette,phase,point,height} = coast
+  const {segments:n,palette,phase,spokes,elevations} = coast
   const pos:number[]=[0,.27,0], colors:number[]=[], ix:number[]=[]
   const meadow=new Color(palette.meadow), grass=new Color(palette.grass), sand=new Color(palette.sand)
   const rock=new Color(palette.stone), wet=new Color('#9caa99'), tmp=new Color()
-  const rings=[.12,.24,.36,.48,.56,.62,.68,.72,.76,.80,.835,.865,.895,.925,.95,.973,.992,1.015,1.045,1.085,1.145]
   const colorAt=(x:number,z:number,r:number,y:number)=>{
     const shade=groundGrain(x,z,phase)
     const a=Math.atan2(z,x),cliff=smooth(Math.cos(a-palette.cliff),-.25,.98)
@@ -123,9 +152,9 @@ export function terrainGeometry(coast:Coast) {
     colors.push(tmp.r,tmp.g,tmp.b)
   }
   colorAt(0,0,0,.27)
-  rings.forEach((r,k)=>{
+  terrainRings.forEach((r,k)=>{
     for(let j=0;j<n;j++){
-      const a=j/n*Math.PI*2, [x,z]=point(a,r), y=height(x,z)
+      const x=spokes[j].x*r, z=spokes[j].z*r, y=elevations[k][j]
       pos.push(x,y,z);colorAt(x,z,r,y)
       const curr=1+k*n+j, next=1+k*n+(j+1)%n
       if(k===0) ix.push(0,next,curr)

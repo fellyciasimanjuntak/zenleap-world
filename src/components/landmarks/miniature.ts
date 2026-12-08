@@ -163,9 +163,14 @@ export function house(m: Miniature, w = .42, d = .29, h = .24, roof = p.tile, wa
   for (const side of [-1, 1]) {
     m.at(side * w * .30, 0, 0, 0, () => windows(m, .1, h * .68 + .04, d / 2, 1))
   }
-  gable(m, w, d, h + .055, d * .49, roof)
-  m.box(-w * .31, h + .15, -d * .16, .052, .25, .052, p.masonry)
-  m.box(-w * .31, h + .278, -d * .16, .066, .022, .066, p.foot)
+  const eave = h + .055
+  const rise = d * .40
+  gable(m, w, d, eave, rise, roof)
+  // Seat the flue into the pitched roof. Only a short stack clears the tiles.
+  const chimneyZ = -d * .16
+  const roofAtStack = eave + rise * (1 - Math.abs(chimneyZ) / (d / 2 + .026))
+  m.box(-w * .31, roofAtStack + .010, chimneyZ, .038, .096, .038, p.masonry)
+  m.box(-w * .31, roofAtStack + .060, chimneyZ, .049, .012, .049, p.foot)
 }
 
 export function colonnade(m: Miniature, w: number, h: number, z: number, n: number) {

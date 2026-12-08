@@ -6,8 +6,8 @@ export type Unlock = { name: string; build: (m: Miniature) => void }
 // an earlier neighbourhood remains legible after later buildings are unlocked.
 export const society: Unlock[] = [
   { name: 'Courtyard houses', build(m) {
-    m.at(-.69, 0, .22, .18, () => house(m, .40, .28, .23))
-    m.at(-.68, 0, -.19, -.58, () => house(m, .32, .24, .19, p.slate))
+    m.at(-.69, 0, .22, .18, () => house(m, .40, .28, .17), .71)
+    m.at(-.68, 0, -.19, -.58, () => house(m, .32, .24, .16, p.slate), .74)
     m.at(-.38, .005, .15, .1, () => {
       m.post(0, .018, 0, .115, .027, p.masonry)
       m.post(0, .08, 0, .065, .11, p.chalk)
@@ -114,12 +114,12 @@ export const history: Unlock[] = [
   } },
   { name: 'River farming settlement', build(m) {
     m.at(-.33,0,.14,.22, () => {
-      house(m,.31,.25,.17,'#ad7d4d','#d1aa77')
+      m.at(0,0,0,0,() => house(m,.31,.25,.16,'#ad7d4d','#d1aa77'),.76)
       for (let i = 0; i < 6; i++) {
         m.box(-.18+i*.061,.016,.25,.048,.022,.123,i%2 ? '#98a462' : '#bd9958')
       }
     })
-    m.at(-.38,0,-.253,-.54, () => house(m,.27,.192,.16,'#a8744a'))
+    m.at(-.38,0,-.253,-.54, () => house(m,.27,.192,.16,'#a8744a'),.76)
   } },
   { name: 'Terraced ziggurat', build(m) {
     m.at(.05,0,-.252,-.13, () => {

@@ -10,11 +10,14 @@ import { useWorld } from '../store/worldStore'
 import { buildCoast, randomSource, stripGeometry, terrainGeometry, type Coast } from './islandTerrain'
 import { Landmarks, landmarkStages } from './Landmarks'
 import { Civilization } from './Civilization'
+import { gwsPhaseFromXp, settlementShape } from '../data/rules'
+import { brookPath, buildSettlementLayout, LANDMARK_DISTRICT, type SettlementPlot } from './settlementLayout'
 
 type Vec = [number,number,number]
 type Sample = {p:Vec; s:Vec; r:Vec; color:string}
 type Scatter = Record<'rocks'|'trunks'|'leaves'|'fronds'|'grass'|'pebbles',Sample[]>
 const tau=Math.PI*2
+const homesByPhase = [0, 1, 3, 6, 10] as const
 function soilGrain(){
   const size=256, data=new Uint8Array(size*size*4), random=randomSource(63794)
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -35,11 +38,14 @@ const grassColors=['#788c5d','#99a76c','#84965e','#778f65']
 const rocks=['#96948a','#979c92','#aea99d','#8a8b80','#a3a095']
 const pick=(values:string[], random:()=>number)=>values[Math.floor(random()*values.length)]
 
-function scenery(coast:Coast, hasWoodland:boolean) {
+function scenery(coast:Coast, hasWoodland:boolean, occupied: SettlementPlot[]) {
   const out:Scatter={rocks:[],trunks:[],leaves:[],fronds:[],grass:[],pebbles:[]}
   const rnd=randomSource(coast.seed), {id,point,height}=coast
   function add(key:keyof Scatter,p:Vec,s:Vec,color:string,r:Vec=[0,0,0]) {
     out[key].push({p,s,r,color})
+  }
+  function hasSpace(x: number, z: number, radius: number) {
+    return occupied.every(plot => Math.hypot(plot.x - x, plot.z - z) > plot.radius + radius + .012)
   }
   // Patchy intertidal rock shelves alternate with open sand on the other shore.
   for(let cluster=0;cluster<6;cluster++){
@@ -77,16 +83,18 @@ function scenery(coast:Coast, hasWoodland:boolean) {
     if(y<.135)continue
     const size=.72+rnd()*.5, h=size*(wetland?.26:.20)
     const crown=h*.60
-    add('trunks',[x,y+h*.51,z],[.021*size,h*1.05,.024*size],'#74614b',[.04,rnd()*tau,.025])
+    // Keep entire trees together, retaining the same seeded canopy on nearby free ground.
+    const addTreePart = hasSpace(x, z, 1.85 * crown) ? add : () => {}
+    addTreePart('trunks',[x,y+h*.51,z],[.021*size,h*1.05,.024*size],'#74614b',[.04,rnd()*tau,.025])
     const yaw=rnd()*tau
     const crownColor=pick(shrubColors,rnd)
     for(let j=0;j<5;j++){
       const a=j/4*tau+yaw, spread=j===4?0:.55*crown
       const cy=y+h+(j===4?crown*.62:Math.sin(a)*.026)
-      add('leaves',[x+Math.cos(a)*spread,cy,z+Math.sin(a)*spread],[crown*(.77+rnd()*.12),crown*(.69+rnd()*.2),crown*.85],j===4?pick(['#799465','#7e9566','#6c8c66'],rnd):crownColor,[rnd()*.25,rnd()*tau,rnd()*.22])
+      addTreePart('leaves',[x+Math.cos(a)*spread,cy,z+Math.sin(a)*spread],[crown*(.77+rnd()*.12),crown*(.69+rnd()*.2),crown*.85],j===4?pick(['#799465','#7e9566','#6c8c66'],rnd):crownColor,[rnd()*.25,rnd()*tau,rnd()*.22])
       for(let k=0;k<3;k++){
         const b=a+k*2.1, reach=crown*.47
-        add('leaves',[x+Math.cos(a)*spread+Math.cos(b)*reach,cy+crown*(.3+.15*Math.sin(b)),z+Math.sin(a)*spread+Math.sin(b)*reach],
+        addTreePart('leaves',[x+Math.cos(a)*spread+Math.cos(b)*reach,cy+crown*(.3+.15*Math.sin(b)),z+Math.sin(a)*spread+Math.sin(b)*reach],
           [crown*.51,crown*(.39+.14*rnd()),crown*.55],pick(shrubColors,rnd),[0,b,.23])
       }
     }
@@ -99,6 +107,9 @@ function scenery(coast:Coast, hasWoodland:boolean) {
       if(y<.012) continue
       add('fronds',[x,y,z],[size,size,size],pick(['#567e57','#6b8752','#768f5a'],rnd),[0,rnd()*tau,0])
     }
+  }
+  for (const kind of ['rocks', 'pebbles', 'grass', 'fronds'] as const) {
+    out[kind] = out[kind].filter(({p, s}) => hasSpace(p[0], p[2], Math.max(...s)))
   }
   return out
 }
@@ -143,8 +154,8 @@ function Batch({geometry,samples,double=false,shadow=false}:{geometry:BufferGeom
   </instancedMesh>
 }
 
-function Ecology({coast,woodland}:{coast:Coast;woodland:boolean}){
-  const plants=useMemo(()=>scenery(coast,woodland),[coast,woodland])
+function Ecology({coast,woodland,occupied}:{coast:Coast;woodland:boolean;occupied:SettlementPlot[]}){
+  const plants=useMemo(()=>scenery(coast,woodland,occupied),[coast,woodland,occupied])
   const geometries=useMemo(()=>({
     rocks:new DodecahedronGeometry(1,0),trunks:new CylinderGeometry(.64,1,1,7),
     leaves:new IcosahedronGeometry(1,1),grass:bladeCluster(false),fronds:bladeCluster(true)
@@ -162,11 +173,7 @@ function Ecology({coast,woodland}:{coast:Coast;woodland:boolean}){
 
 function Brook({coast}:{coast:Coast}){
   const geometry=useMemo(()=>{
-    const path:[number,number][]=[]
-    for(let i=0;i<=60;i++){
-      const t=i/60
-      path.push([-.73+t*.96+Math.sin(t*9)*.045,.62+t*.49+.048*Math.sin(t*11)])
-    }
+    const path=brookPath()
     return stripGeometry(coast,path,path.map((_,i)=>.024+.023*Math.sin(i/60*5)**2),.007)
   },[coast])
   useEffect(()=>()=>geometry.dispose(),[geometry])
@@ -195,6 +202,14 @@ export function Island({d}:{d:Domain}){
   const select=useWorld(s=>s.set)
   const stage=stageFor(d.level)
   const coast=useMemo(()=>buildCoast(d.id),[d.id])
+  const phase = useWorld(state => d.locked ? 0 : gwsPhaseFromXp(state.gwsXp))
+  const shape = settlementShape(d.level)
+  const settled = phase > 0
+  const layout = useMemo(() => settled ? buildSettlementLayout(coast) : null, [coast, settled])
+  const plots = useMemo(() => layout?.plots.slice(0, homesByPhase[phase]) ?? [], [layout, phase])
+  const hasLamp = phase === 3 && (shape === 2 || shape === 3)
+  const marker = phase === 4 || hasLamp ? layout?.marker ?? null : null
+  const occupied = useMemo(() => marker ? [...plots, marker] : plots, [plots, marker])
   const geometry=useMemo(()=>terrainGeometry(coast),[coast])
   useEffect(()=>()=>geometry.dispose(),[geometry])
   useCursor(hovered)
@@ -210,11 +225,13 @@ export function Island({d}:{d:Domain}){
       <meshStandardMaterial vertexColors map={soil} bumpMap={soil} bumpScale={.018}
         roughness={.94} emissive={hovered?'#0b0c06':'#000000'}/>
     </mesh>
-    <Ecology coast={coast} woodland={d.id==='life-on-earth' && stage>=4}/>
+    <Ecology coast={coast} woodland={d.id==='life-on-earth' && stage>=4} occupied={occupied}/>
     <CoastBreakers coast={coast}/>
     {d.id==='the-earth' && stage>=2 && <Brook coast={coast}/>}
-    <group position-y={.27}><Landmarks domain={d} stage={stage}/></group>
-    {!d.locked&&<group position-y={.27}><Civilization islandLevel={d.level}/></group>}
+    <group position={[0,.27,LANDMARK_DISTRICT.z]} scale={LANDMARK_DISTRICT.scale}>
+      <Landmarks domain={d} stage={stage}/>
+    </group>
+    {settled && <Civilization plots={plots} marker={marker} phase={phase} shape={shape}/>}
     {(labels||hovered) && <Html center position={[0,1.32,0]} style={{pointerEvents:'none'}}><span className="tag">{d.name}</span></Html>}
   </group>
 }
