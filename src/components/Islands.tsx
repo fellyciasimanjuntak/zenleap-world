@@ -206,9 +206,29 @@ export function Island({d}:{d:Domain}){
   const shape = settlementShape(d.level)
   const settled = phase > 0
   const layout = useMemo(() => settled ? buildSettlementLayout(coast) : null, [coast, settled])
-  const plots = useMemo(() => layout?.plots.slice(0, homesByPhase[phase]) ?? [], [layout, phase])
-  const hasLamp = phase === 3 && (shape === 2 || shape === 3)
-  const marker = phase === 4 || hasLamp ? layout?.marker ?? null : null
+  // changed by Cursor: tower civ (shape 4) marker dipindah ke plot paling belakang
+  const { plots, marker } = useMemo(() => {
+    const homes = layout?.plots ?? []
+    const square = layout?.marker ?? null
+    const hasLamp = phase === 3 && (shape === 2 || shape === 3)
+    if (shape === 4 && phase === 4) {
+      const pool = square ? [...homes, square] : [...homes]
+      const rearFirst = pool.sort((a, b) => a.z - b.z || a.x - b.x)
+      const towerMarker = rearFirst[0] ?? null
+      const housePlots = rearFirst.slice(1, homesByPhase[phase] + 1).map(plot => {
+        if (!towerMarker) return plot
+        return {
+          ...plot,
+          yaw: Math.atan2(towerMarker.x - plot.x, towerMarker.z - plot.z),
+        }
+      })
+      return { plots: housePlots, marker: towerMarker }
+    }
+    return {
+      plots: homes.slice(0, homesByPhase[phase]),
+      marker: phase === 4 || hasLamp ? square : null,
+    }
+  }, [layout, phase, shape])
   const occupied = useMemo(() => marker ? [...plots, marker] : plots, [plots, marker])
   const geometry=useMemo(()=>terrainGeometry(coast),[coast])
   useEffect(()=>()=>geometry.dispose(),[geometry])
