@@ -47,6 +47,15 @@ export function randomSource(seed:number) {
     return seed / 4294967296
   }
 }
+
+// Shared creek polyline for The Earth: used by terrain carving, scenery clearance, and the water strip.
+export function brookPath(): [number, number][] {
+  return Array.from({ length: 61 }, (_, i) => {
+    const t = i / 60
+    return [-.73 + t * .96 + Math.sin(t * 9) * .045, .62 + t * .49 + .048 * Math.sin(t * 11)]
+  })
+}
+const earthBrook = brookPath()
 const segments = 144
 const terrainRings = [.12,.24,.36,.48,.56,.62,.68,.72,.76,.80,.835,.865,.895,.925,.95,.973,.992,1.015,1.045,1.085,1.145]
 const smooth = MathUtils.smoothstep
@@ -101,6 +110,15 @@ export function buildCoast(id:string) {
       const creekAxis=.79+.075*Math.cos((x+.36)*5.4)
       const creek=Math.exp(-(((z-creekAxis)/.12)**2))*Math.exp(-(((x+.36)/.73)**4))
       elevation-=.33*creek*smooth(z,.57,.72)
+    }
+    if(id==='the-earth'){
+      // Cut a shallow channel under the rendered brook so the water strip sits
+      // inside the terrain instead of floating as a ribbon over the beach.
+      let nearest=9
+      for(const [bx,bz] of earthBrook) nearest=Math.min(nearest,Math.hypot(x-bx,z-bz))
+      const channel=Math.exp(-((nearest/.062)**2))
+      elevation-=.14*channel*smooth(z,.52,1.05)
+      elevation=Math.min(elevation,MathUtils.lerp(elevation,-.012,channel*smooth(z,.88,1.08)))
     }
     return elevation
   }
@@ -178,7 +196,10 @@ export function stripGeometry(coast:Coast, path:XZ[], widths:number[], surfaceOf
     const dx=after[0]-before[0], dz=after[1]-before[1], length=Math.hypot(dx,dz)||1
     for(const sign of [-1,1]){
       const xx=x+sign*dz/length*widths[i], zz=z-sign*dx/length*widths[i]
-      pts.push(xx,flat?surfaceOffset:Math.max(coast.height(xx,zz),-.005)+surfaceOffset,zz)
+      // Follow the rendered mesh (surfaceHeight), not the analytical hill —
+      // otherwise ribbons like the Earth brook clip through beach slopes.
+      const y=flat?surfaceOffset:Math.max(coast.surfaceHeight(xx,zz),-.005)+surfaceOffset
+      pts.push(xx,y,zz)
     }
     if(i) ix.push(i*2-2,i*2-1,i*2, i*2,i*2-1,i*2+1)
   })

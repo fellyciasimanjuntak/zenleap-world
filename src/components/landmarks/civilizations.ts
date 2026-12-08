@@ -84,6 +84,13 @@ export const society: Unlock[] = [
       m.beam([.12,.38,.025],[.12,.16,.025],.005,p.brass)
       m.box(.12,.127,.025,.058,.062,.065,p.mustard)
     })
+    // Long quay that continues past the shoreline into the harbour basin.
+    m.at(.35,-.14,1.58,.4, () => {
+      for (let i = 0; i < 14; i++) m.box(0,.05,i*.05-.32,.24,.035,.045,i%2?p.cedar:'#8a6540')
+      for (const x of [-.1,.1]) for (const z of [-.28,-.05,.18,.4]) m.post(x,-.22,z,.016,.48,p.timber)
+      m.box(0,.12,.4,.18,.1,.18,p.slate)
+      m.part('sphere',[0,.06,.55],[.06,.025,.07],p.water)
+    })
   } },
   { name: 'Transit arcade', build(m) {
     m.at(-.03,0,-.017,0, () => {

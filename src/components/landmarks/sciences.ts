@@ -180,5 +180,14 @@ export const humanLife: Unlock[] = [
       colonnade(m,.818,.221,0,8)
       m.box(0,.366,0,.948,.037,.149,p.patina)
     })
+    // Sea-facing recovery pavilion on stilts — the island's advanced waterfront wing.
+    m.at(.35,-.12,1.55,.25,() => {
+      for(const x of [-.14,.14]) for(const z of [-.12,.1,.32,.52]) m.post(x,-.2,z,.016,.48,p.timber)
+      m.box(0,.12,.2,.32,.045,.72,p.cedar)
+      m.box(0,.24,.2,.28,.18,.66,p.glassLight)
+      m.box(0,.36,.2,.34,.035,.72,p.patina)
+      m.part('sphere',[0,.2,.52],[.06,.04,.06],p.coral)
+      for(let i=0;i<4;i++) m.box(-.09+i*.06,.2,.48,.03,.12,.012,p.chalk)
+    })
   }},
 ]
