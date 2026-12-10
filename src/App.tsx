@@ -31,13 +31,20 @@ export default function App(){
   const [cameraReset,resetCamera]=useState(0)
   const [full,setFull]=useState(false)
   const [developer,setDeveloper]=useState(false)
-  const [practice,setPractice]=useState(false)
+  const [practice,setPractice]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).has('practice'))
   const viewport=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const update=()=>setFull(document.fullscreenElement===viewport.current)
     document.addEventListener('fullscreenchange',update)
     return ()=>document.removeEventListener('fullscreenchange',update)
   },[])
+  // changed by Cursor: keep ?practice=1 in sync so local open is obvious
+  useEffect(()=>{
+    const url=new URL(window.location.href)
+    if(practice) url.searchParams.set('practice','1')
+    else url.searchParams.delete('practice')
+    window.history.replaceState({},'',url)
+  },[practice])
   function overview(){useWorld.getState().set({selected:null}); resetCamera(n=>n+1)}
   function toggleFullscreen(){
     if(full || document.fullscreenElement) {
