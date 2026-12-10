@@ -1,0 +1,454 @@
+{
+  "meta": {
+    "purpose": "Minimal first-version Zencore fundamentals practice mock for coordinator",
+    "extractedAt": "2026-12-10T19:08:00+07:00",
+    "machine": "Fellycia Macbook self-hosted worker",
+    "coverageNote": "Only Penalaran Verbal & Logika has a full existing practice session + notes fixture locally. Math/Realita/PU notes below are minimal fills from catalog pitches + SkillNote mock shape. Invented pieces marked with _fake.",
+    "dataShape": {
+      "practiceSession": "PracticeSessionDataV2 (malaka-dojo/web-app/src/types/practice-v2.ts) — adaptive session with session-id + problems[]",
+      "sessionResult": "SubmitSessionDataV2 (same practice-v2.ts) — PREVIEW_RESULT from ResultPage.tsx",
+      "notes": "PracticeNoteV2-ish { note-id, title, content } plus subject metadata; verbal content is raw HTML from notes-verbal.html; app also maps PracticeNote { noteId, skillId, title, html, audios }"
+    }
+  },
+  "repos": {
+    "malaka-dojo": "/Users/mac/GitHub/malaka-dojo",
+    "malaka-dojo-xcode": "/Users/mac/GitHub/Malaka Dojo",
+    "zenleap-retail-fe": "/Users/mac/zenleap-retail-fe",
+    "zenleap-business": "/Users/mac/GitHub/zenleap-business",
+    "zenleap-world": "/Users/mac/GitHub/zenleap-world",
+    "menuju-kampus-malaka": "/Users/mac/menuju-kampus-malaka",
+    "zenbrain-zencore-resources": "/Users/mac/Documents/Documents - Fellycia's Macbook/GitHub/zenbrain/app/resources"
+  },
+  "sourceFiles": {
+    "practiceSession": "/Users/mac/GitHub/malaka-dojo/web-app/src/data/soal-verbal.json",
+    "sessionResult": "/Users/mac/GitHub/malaka-dojo/web-app/src/pages/ResultPage.tsx (PREVIEW_RESULT)",
+    "noteVerbal": "/Users/mac/GitHub/malaka-dojo/web-app/src/data/notes-verbal.html",
+    "notePreviewWiring": "/Users/mac/GitHub/malaka-dojo/web-app/src/pages/NotePreviewPage.tsx",
+    "typesPracticeV2": "/Users/mac/GitHub/malaka-dojo/web-app/src/types/practice-v2.ts",
+    "typesPracticeNoteApp": "/Users/mac/GitHub/malaka-dojo/web-app/src/api/courses.ts (PracticeNote, PracticeSession)",
+    "catalogSubjects": "/Users/mac/GitHub/malaka-dojo/landing-page/src/pages/LandingPage.tsx (COURSES fundamentals)",
+    "retailMathProblemShapes": "/Users/mac/zenleap-retail-fe/src/components/session/demo/problem-type-fixtures.ts",
+    "businessSkillNoteMock": "/Users/mac/GitHub/zenleap-business/src/shared/api/mock/db.ts (getSkillNote)",
+    "businessSessionResultType": "/Users/mac/GitHub/zenleap-business/src/shared/types/index.ts (SessionResult)"
+  },
+  "fundamentalsCatalog": [
+    {
+      "id": "penalaran-matematis",
+      "name": "Penalaran Matematis",
+      "pitch": "Aritmetika, aljabar, dan geometri lewat soal bernalar.",
+      "levels": [
+        "PM-1"
+      ]
+    },
+    {
+      "id": "penalaran-verbal",
+      "name": "Penalaran Verbal dan Logika",
+      "pitch": "Pahami bacaan, analogi, dan pola logika dengan tepat.",
+      "levels": [
+        "PVL-1"
+      ]
+    },
+    {
+      "id": "penalaran-realitas",
+      "name": "Penalaran Realitas",
+      "pitch": "Sains dan fenomena sehari-hari: fisika, kimia, biologi.",
+      "levels": [
+        "PR-1"
+      ]
+    },
+    {
+      "id": "pengetahuan-umum",
+      "name": "Pengetahuan Umum",
+      "pitch": "Sejarah, geografi, dan wawasan dunia yang wajib tahu.",
+      "levels": [
+        "PU-1"
+      ]
+    }
+  ],
+  "practiceSession": {
+    "_source": "/Users/mac/GitHub/malaka-dojo/web-app/src/data/soal-verbal.json",
+    "_note": "Existing adaptive verbal-logic session (6 problems). Only fundamentals practice fixture found with real soal content.",
+    "status": "ok",
+    "message": "Adaptive session retrieved successfully",
+    "data": {
+      "session-id": "bfc46720e1a111f1801b3920b5e99959",
+      "problems": [
+        {
+          "explanation": "Benar: 'Kesimpulan Bu Kartika dijamin dua kalimat pertamanya.' karena bila semua peserta adalah karyawan baru dan Pak Bondan bukan karyawan baru, dia tidak mungkin berada di dalam kelompok peserta.\nBenar: 'Pak Bondan nggak ikut pelatihan Senin.' karena posisi Pak Bondan di luar kelompok karyawan baru menempatkannya otomatis di luar kelompok peserta (yang seluruhnya karyawan baru).\nBenar: 'Keadaan \"Pak Bondan ikut pelatihan Senin\" bentrok sama dua kalimat pertama.' karena ikut pelatihan Senin mensyaratkan jadi karyawan baru menurut kalimat pertama; itu saling bertentangan.\nSalah: 'Kesimpulan Bu Kartika baru jalan kalau semua karyawan baru ikut pelatihan Senin.' karena tidak perlu semua karyawan baru ikut; cukup bahwa peserta adalah subset dari karyawan baru.\nSalah: 'Semua karyawan baru ikut pelatihan Senin.' karena kalimat pertama hanya mengatakan peserta berada di dalam karyawan baru, bukan bahwa karyawan baru seluruhnya adalah peserta.",
+          "text-soal": "Bu Kartika, HRD: \"Semua peserta pelatihan Senin itu karyawan baru. Pak Bondan bukan karyawan baru. Pak Bondan pasti nggak ikut pelatihan Senin.\" Anggap dua kalimat pertama bener. Mana aja yang bener?",
+          "soal-id": "e278e801d6e711f1b92b7692febed5c7",
+          "proset-id": "e278e806d6e711f1b92b7692febed5c7",
+          "type": "pilgan-multi",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "Kesimpulan Bu Kartika dijamin dua kalimat pertamanya."
+            },
+            {
+              "idx": 1,
+              "option-text": "Pak Bondan nggak ikut pelatihan Senin."
+            },
+            {
+              "idx": 2,
+              "option-text": "Keadaan \"Pak Bondan ikut pelatihan Senin\" bentrok sama dua kalimat pertama."
+            },
+            {
+              "idx": 3,
+              "option-text": "Kesimpulan Bu Kartika baru jalan kalau semua karyawan baru ikut pelatihan Senin."
+            },
+            {
+              "idx": 4,
+              "option-text": "Semua karyawan baru ikut pelatihan Senin."
+            }
+          ],
+          "skill-id": "31a0ab75cbad11f1bbf8163ded41d661",
+          "proset-type": "quick",
+          "answer": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "explanation": "Jawaban benar adalah 'jadwal (waktu) konser'.\nPanel SESUDAH menyatakan revisi waktu ke 19.30 sementara ruang tidak berubah; opsi lain salah karena mengasumsikan perubahan ruang atau jumlah tanpa bukti.",
+          "text-soal": "Di lesson ini kita latihan ngikutin perubahan: apa yang sekarang benar, siapa yang dapat update, dan siapa yang masih memakai info lama. Ini kepakai waktu lokasi, jadwal, atau aturan berubah.\n\nSEBELUM 19.00 — konser dijadwalkan pukul 19.00 di Aula.\nSESUDAH 19.30 — jadwal konser direvisi menjadi pukul 19.30, ruang tetap di Aula.\n\nDari dua panel itu, apa yang berubah?",
+          "soal-id": "c82fecf7cbb111f1bbf8163ded41d661",
+          "proset-id": "c82fecfacbb111f1bbf8163ded41d661",
+          "type": "pilgan-single",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "jadwal (waktu) konser"
+            },
+            {
+              "idx": 1,
+              "option-text": "ruang konser berubah"
+            },
+            {
+              "idx": 2,
+              "option-text": "jumlah konser bertambah atau berkurang"
+            }
+          ],
+          "skill-id": "93e4c790cbb111f1bbf8163ded41d661",
+          "proset-type": "quick",
+          "answer": 0
+        },
+        {
+          "explanation": "Syaratnya dua: tas, berat paling banyak 7 kg, dan muat di rak atas.\nBenar: 'Ransel 5 kg yang muat di rak atas.' karena ini tas, beratnya ≤7 kg, dan muat di rak. Benar: 'Tas laptop 2 kg yang muat di rak atas.' karena juga memenuhi ketiga syarat. Salah: 'Kardus oleh-oleh 4 kg yang muat di rak atas.' karena gagal syarat pertama: bukan tas. Salah: 'Koper 6 kg yang nggak muat di rak atas.' karena gagal syarat muat rak. Salah: 'Ransel 9 kg yang muat di rak atas.' karena gagal syarat berat.",
+          "text-soal": "Aturan bus antarkota: \"Bawaan kabin = tas yang beratnya paling banyak 7 kg dan muat di rak atas.\" Mana aja yang masuk bawaan kabin?",
+          "soal-id": "86dfbd22d6c411f1b92b7692febed5c7",
+          "proset-id": "86dfe430d6c411f1b92b7692febed5c7",
+          "type": "pilgan-multi",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "Ransel 5 kg yang muat di rak atas."
+            },
+            {
+              "idx": 1,
+              "option-text": "Tas laptop 2 kg yang muat di rak atas."
+            },
+            {
+              "idx": 2,
+              "option-text": "Kardus oleh-oleh 4 kg yang muat di rak atas."
+            },
+            {
+              "idx": 3,
+              "option-text": "Koper 6 kg yang nggak muat di rak atas."
+            },
+            {
+              "idx": 4,
+              "option-text": "Ransel 9 kg yang muat di rak atas."
+            }
+          ],
+          "skill-id": "aeaf5b92cbab11f1bbf8163ded41d661",
+          "proset-type": "quick",
+          "answer": [
+            0,
+            1
+          ]
+        },
+        {
+          "explanation": "Benar: 'Mas Pandu wajib pakai kacamata renang.' karena pengumuman menyatakan semua peserta wajib pakai, dan Mas Pandu ikut, jadi dia harus pakai. \nBenar: 'Ada peserta les renang yang wajib pakai kacamata renang.' karena Mas Pandu ikut dan wajib pakai, jadi ada peserta yang wajib pakai. \nBenar: 'Jika seseorang nggak pakai kacamata renang, orang itu nggak ikut les renang.' karena kontrapositif dari \"semua peserta pakai kacamata\" adalah kalau nggak pakai, maka bukan peserta. \nBenar: 'Setiap peserta les renang pakai kacamata renang.' karena itu pengulangan langsung dari pengumuman. \nSalah: 'Semua yang pakai kacamata renang ikut les renang.' karena orang bisa pakai kacamata renang tanpa ikut les; pengumuman nggak bilang semua pemakai kacamata adalah peserta.",
+          "text-soal": "Pengumuman kolam renang sekolah: \"Semua yang ikut les renang wajib pakai kacamata renang.\" Mas Pandu ikut les renang. Kalau pengumumannya dipatuhi, mana aja yang pasti?",
+          "soal-id": "911bfa65d6c411f1b92b7692febed5c7",
+          "proset-id": "911bfa66d6c411f1b92b7692febed5c7",
+          "type": "pilgan-multi",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "Mas Pandu wajib pakai kacamata renang."
+            },
+            {
+              "idx": 1,
+              "option-text": "Ada peserta les renang yang wajib pakai kacamata renang."
+            },
+            {
+              "idx": 2,
+              "option-text": "Jika seseorang nggak pakai kacamata renang, orang itu nggak ikut les renang."
+            },
+            {
+              "idx": 3,
+              "option-text": "Semua yang pakai kacamata renang ikut les renang."
+            },
+            {
+              "idx": 4,
+              "option-text": "Setiap peserta les renang pakai kacamata renang."
+            }
+          ],
+          "skill-id": "aeaf5b95cbab11f1bbf8163ded41d661",
+          "proset-type": "quick",
+          "answer": [
+            0,
+            1,
+            2,
+            4
+          ]
+        },
+        {
+          "explanation": "Benar: 'Kalau hujan, lomba panjat pinang ditunda.' karena ini menyimpan syarat \"kalau hujan\" dan inti penundaan; aman disingkat tanpa mengubah makna bersyarat.\nBenar: 'Kalau hujan, jadwal lomba panjat pinang pindah ke hari Minggu.' karena ini sama maknanya dengan \"ditunda ke hari Minggu\" selama syarat \"kalau hujan\" tetap ada.\nSalah: 'Lomba panjat pinang ditunda ke hari Minggu.' karena menghapus \"kalau hujan\" mengubah syarat jadi kepastian—bisa jadi penundaan hanya terjadi kalau hujan.\nSalah: 'Kalau nggak hujan, lomba panjat pinang tetap jalan sesuai jadwal.' karena kalimat asli tidak menjamin apa yang terjadi kalau nggak hujan; bisa ada alasan lain untuk menunda.\nSalah: 'Kalau hujan, lomba panjat pinang batal.' karena \"ditunda\" bukan sama dengan \"batal\"; ini mengubah hasil.",
+          "text-soal": "Kalimat: \"Kalau hujan, lomba panjat pinang ditunda ke hari Minggu.\" Kalau kalimat ini bener, versi pendek mana aja yang pasti masih bener?",
+          "soal-id": "05096732d2b211f185d13d0cd6243b2d",
+          "proset-id": "05096736d2b211f185d13d0cd6243b2d",
+          "type": "pilgan-multi",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "Kalau hujan, lomba panjat pinang ditunda."
+            },
+            {
+              "idx": 1,
+              "option-text": "Kalau hujan, jadwal lomba panjat pinang pindah ke hari Minggu."
+            },
+            {
+              "idx": 2,
+              "option-text": "Lomba panjat pinang ditunda ke hari Minggu."
+            },
+            {
+              "idx": 3,
+              "option-text": "Kalau nggak hujan, lomba panjat pinang tetap jalan sesuai jadwal."
+            },
+            {
+              "idx": 4,
+              "option-text": "Kalau hujan, lomba panjat pinang batal."
+            }
+          ],
+          "skill-id": "15c8e2b3caee11f1b897c31c0b5ce8d3",
+          "proset-type": "quick",
+          "answer": [
+            0,
+            1
+          ]
+        },
+        {
+          "explanation": "Benar: 'Daerah 3' dan 'Daerah 6' karena klaim itu artinya tiap yang bawa kamera juga peserta tur, jadi bagian yang bawa kamera tapi bukan peserta tur (yaitu daerah 3 dan daerah 6) pasti kosong. \nSalah: 'Daerah 5' karena itu peserta tur yang bawa kamera — klaim itu nggak bikin daerah itu kosong. Salah: 'Daerah 1' dan 'Daerah 8' karena klaim cuma menyangkut orang yang bawa kamera, bukan mereka.",
+          "text-soal": "Lihat gambar. Pak housekeeping bilang polos: \"Orang yang bawa kamera pasti peserta tur.\" Kalau itu bener, daerah mana aja yang pasti kosong?",
+          "soal-id": "b6d9d7e3d6c411f1b92b7692febed5c7",
+          "proset-id": "b6d9fef0d6c411f1b92b7692febed5c7",
+          "type": "pilgan-multi",
+          "choices": [
+            {
+              "idx": 0,
+              "option-text": "Daerah 5"
+            },
+            {
+              "idx": 1,
+              "option-text": "Daerah 3"
+            },
+            {
+              "idx": 2,
+              "option-text": "Daerah 6"
+            },
+            {
+              "idx": 3,
+              "option-text": "Daerah 1"
+            },
+            {
+              "idx": 4,
+              "option-text": "Daerah 8"
+            }
+          ],
+          "skill-id": "31a0ab73cbad11f1bbf8163ded41d661",
+          "proset-type": "quick",
+          "answer": [
+            1,
+            2
+          ],
+          "annotations": [
+            {
+              "ann-id": "be4ff040d6c411f1b92b7692febed5c7",
+              "type": "image",
+              "image-source": "proset",
+              "stream-url": "https://zpx-all-static-media.zenius.com/zenawan/image/b/e4/ff04/be4ff040d6c411f1b92b7692febed5c7.png"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "optionalMathProblemShapesFromRetail": {
+    "_source": "/Users/mac/zenleap-retail-fe/src/components/session/demo/problem-type-fixtures.ts",
+    "_note": "Not part of the verbal session; included as closest Penalaran Matematis-shaped problems if coordinator wants to extend the session.",
+    "problems": [
+      {
+        "proset-id": "demo-proset-seq",
+        "soal-id": "demo-sequencing-math",
+        "proset-type": "quick",
+        "type": "sequencing-math",
+        "instruction": "Susun potongan berikut menjadi persamaan yang benar untuk “dua kali sebuah bilangan ditambah enam sama dengan empat belas”.",
+        "translation": "2x + 6 = 14",
+        "blocks": [
+          "2x",
+          "+",
+          "6",
+          "=",
+          "14"
+        ],
+        "answer": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "proset-id": "demo-proset-seq",
+        "soal-id": "demo-ordering-math",
+        "proset-type": "quick",
+        "type": "ordering-math",
+        "instruction": "Urutkan langkah penyelesaian persamaan $2x + 6 = 14$.",
+        "blocks": [
+          "Kurangi kedua ruas dengan 6",
+          "Bagi kedua ruas dengan 2",
+          "Diperoleh $x = 4$"
+        ],
+        "answer": [
+          0,
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  "sessionResult": {
+    "_source": "/Users/mac/GitHub/malaka-dojo/web-app/src/pages/ResultPage.tsx#PREVIEW_RESULT",
+    "_type": "SubmitSessionDataV2",
+    "_note": "Only static session-result fixture found in malaka-dojo. zenleap-retail-fe mobile-submit-preview also has a thinner 100% accuracy mock.",
+    "soals-stats": [],
+    "session-accuracy": 75,
+    "level": 36,
+    "progress": 54,
+    "old-level": 36,
+    "old-progress": 38,
+    "delta-progress": 16
+  },
+  "notes": [
+    {
+      "subjectId": "penalaran-matematis",
+      "subjectName": "Penalaran Matematis",
+      "_fake": "// FAKE for zencore mock",
+      "_shapeFrom": [
+        "PracticeNoteV2",
+        "SkillNote getSkillNote sections",
+        "LandingPage pitch"
+      ],
+      "note-id": "fake-note-penalaran-matematis-001",
+      "skillId": "fake-skill-pm-pola-bilangan",
+      "title": "Pola Bilangan & Persamaan Sederhana",
+      "content": "<main><article><h1>Pembuka singkat</h1><p>// FAKE for zencore mock — tidak ada notes JSON lokal untuk Penalaran Matematis. Diisi minimal dari pitch katalog: aritmetika, aljabar, dan geometri lewat soal bernalar.</p><h2>Konsep</h2><p>Penalaran matematis melatih membaca situasi, mengubahnya jadi model (persamaan/pola), lalu menyimpulkan hasil yang konsisten.</p><h2>Contoh</h2><p>Dua kali sebuah bilangan ditambah enam sama dengan empat belas → 2x + 6 = 14 → x = 4.</p><h2>Tips</h2><ul><li>Tulis yang diketahui dan yang ditanya.</li><li>Ubah cerita jadi operasi/persamaan.</li><li>Cek balik substitusi ke persamaan awal.</li></ul></article></main>",
+      "sections": [
+        {
+          "title": "Konsep",
+          "content": "Ringkasan materi pola bilangan dan persamaan sederhana. // FAKE for zencore mock",
+          "idx": 0
+        },
+        {
+          "title": "Contoh",
+          "content": "2x + 6 = 14 → kurangi 6, bagi 2, dapat x = 4. // FAKE for zencore mock",
+          "idx": 1
+        },
+        {
+          "title": "Tips",
+          "content": "Baca sampai habis, lalu lanjut ke latihan sequencing-math / ordering-math. // FAKE for zencore mock",
+          "idx": 2
+        }
+      ]
+    },
+    {
+      "subjectId": "penalaran-realitas",
+      "subjectName": "Penalaran Realitas",
+      "_fake": "// FAKE for zencore mock",
+      "_shapeFrom": [
+        "PracticeNoteV2",
+        "SkillNote getSkillNote",
+        "LandingPage pitch",
+        "zenleap-retail-fe course-catalog pitch"
+      ],
+      "note-id": "fake-note-penalaran-realitas-001",
+      "skillId": "fake-skill-pr-data-situasi",
+      "title": "Membaca Data & Situasi Nyata",
+      "content": "<main><article><h1>Pembuka singkat</h1><p>// FAKE for zencore mock — tidak ada notes fixture lokal untuk Penalaran Realitas/Realita. Pitch katalog: sains dan fenomena sehari-hari; retail pitch: baca data dan situasi nyata, lalu ambil kesimpulan yang masuk akal.</p><h2>Konsep</h2><p>Bedakan fakta yang tertulis di data/situasi dari kesimpulan yang kita tambahkan sendiri.</p><h2>Contoh</h2><p>Grafik suhu naik 2°C dalam 3 jam tidak otomatis berarti \"akan panas terus\" — itu ekstrapolasi.</p><h2>Tips</h2><ul><li>Catat fakta vs inferensi.</li><li>Cari satu keadaan yang membuat kesimpulan goyah tanpa mengubah data.</li></ul></article></main>",
+      "sections": [
+        {
+          "title": "Konsep",
+          "content": "Baca data/situasi, lalu ambil kesimpulan yang masuk akal. // FAKE for zencore mock",
+          "idx": 0
+        },
+        {
+          "title": "Contoh",
+          "content": "Soal cerita & data sehari-hari (fisika/kimia/biologi sederhana). // FAKE for zencore mock",
+          "idx": 1
+        },
+        {
+          "title": "Tips",
+          "content": "Latihan rutin memisahkan fakta dari kesimpulan. // FAKE for zencore mock",
+          "idx": 2
+        }
+      ]
+    },
+    {
+      "subjectId": "pengetahuan-umum",
+      "subjectName": "Pengetahuan Umum",
+      "_fake": "// FAKE for zencore mock",
+      "_shapeFrom": [
+        "PracticeNoteV2",
+        "SkillNote getSkillNote",
+        "LandingPage pitch"
+      ],
+      "note-id": "fake-note-pengetahuan-umum-001",
+      "skillId": "fake-skill-pu-wawasan-dasar",
+      "title": "Sejarah, Geografi, dan Wawasan Dunia",
+      "content": "<main><article><h1>Pembuka singkat</h1><p>// FAKE for zencore mock — tidak ada notes/session fixture lokal untuk Pengetahuan Umum. Pitch katalog: sejarah, geografi, dan wawasan dunia yang wajib tahu.</p><h2>Konsep</h2><p>Pengetahuan umum melatih menghubungkan fakta lintas topik (tempat, waktu, tokoh, peristiwa) tanpa mengarang detail yang tidak ada di sumber.</p><h2>Contoh</h2><p>Mengetahui ibu kota negara vs mengklaim populasi tanpa data terkini: bedakan fakta stabil dan fakta yang berubah.</p><h2>Tips</h2><ul><li>Prioritaskan fakta inti (siapa/apa/di mana/kapan).</li><li>Kalau ragu, tulis \"tidak cukup informasi\" daripada menebak.</li></ul></article></main>",
+      "sections": [
+        {
+          "title": "Konsep",
+          "content": "Ringkasan wawasan dunia dasar. // FAKE for zencore mock",
+          "idx": 0
+        },
+        {
+          "title": "Contoh",
+          "content": "Contoh penerapan di konteks kerja/sekolah sehari-hari. // FAKE for zencore mock",
+          "idx": 1
+        },
+        {
+          "title": "Tips",
+          "content": "Baca sampai habis, lalu lanjut ke latihan untuk menaikkan mastery. // FAKE for zencore mock",
+          "idx": 2
+        }
+      ]
+    },
+    {
+      "subjectId": "penalaran-verbal",
+      "subjectName": "Penalaran Verbal dan Logika",
+      "_fake": null,
+      "_source": "/Users/mac/GitHub/malaka-dojo/web-app/src/data/notes-verbal.html",
+      "_previewTitle": "Penalaran Verbal (NotePreviewPage.tsx)",
+      "note-id": "note-verbal-hidden-premises",
+      "skillId": "31a0ab75cbad11f1bbf8163ded41d661",
+      "title": "Penalaran Verbal — Premis Tersembunyi",
+      "html": "<main class=\"min-h-screen bg-gradient-to-b from-amber-50 via-white to-indigo-50\">\n  <article class=\"mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8\">\n    <header class=\"space-y-2\">\n      <h1 class=\"text-2xl font-semibold text-gray-800\">Pembuka singkat</h1>\n      <p class=\"text-gray-700\">Di lesson ini lo bakal belajar cara membaca kesimpulan sehari-hari yang kelihatan logis — tapi sebenernya ‘nyelip’ premis yang nggak ditulis. Penting: kalau nggak bisa nemuin premis tersembunyi, kita bakal anggap sesuatu sebagai benar padahal cuma pengalaman satu orang. Risiko: salah nangkap, salah tuduh, atau salah ngambil keputusan. Oke, langsung ke target: setelah baca ini lo bisa menunjuk premis tersembunyi, bilang keadaan yang bikin kesimpulan salah meskipun premis ditulis benar, dan nulis pola lengkap \"Kesimpulannya bisa salah kalau …\".</p>\n    </header>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Apa itu \"kesimpulan yang nyelip\" — cara gampang</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Permukaan: ada pernyataan yang terlihat mengikuti dari fakta yang ditulis (misal: \"Semua kursi di gudang saya dari kayu. Kursi yang dipesen Pak Agus pasti dari kayu.\")</li><li>Yang nyelip: ada asumsi tambahan yang nggak ditulis tapi perlu supaya simpulan itu benar (misal: kursi Pak Agus harusnya diambil dari gudang Bu Ratna). Itu namanya premis tersembunyi.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Langkah baca sederhana (step-by-step, buat yang suka langsung praktik)</h2>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>1) Baca fakta yang tertulis. Tandai kata-kata penentu: semua, pasti, berarti, karena, semua laporan, dll.</li><li>2) Tanya: apa yang harus benar selain yang tertulis supaya kesimpulan itu naik? Itu premis tersembunyi.</li><li>3) Coba temukan keadaan konkret yang bikin kesimpulan salah walau premis tertulis tetap benar. Ucapin: \"Kesimpulannya bisa salah kalau …\" dan isi dengan keadaan itu.</li><li>4) Bedakan informasi yang tokoh tahu dari keadaan dunia sebenarnya—jangan anggap pengalaman satu orang mewakili seluruh kelompok.</li></ol>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 1 — Bu Ratna (diagram + analisis)</h2>\n      <p class=\"text-gray-700\">Situasi: Bu Ratna bilang: \"Semua kursi di gudang saya dari kayu. Kursi yang dipesen Pak Agus pasti dari kayu.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Fakta tertulis: semua kursi di gudang Bu Ratna dari kayu.</li><li>Kesimpulan yang muncul: kursi Pak Agus dari kayu.</li><li>Premis tersembunyi yang diperlukan: kursi Pak Agus itu diambil dari gudang Bu Ratna.</li></ul>\n      <p class=\"text-gray-700\">Penjelasan: kalau kursi Pak Agus dikirim langsung dari pabrik ke rumah Pak Agus (bukan dari gudang Bu Ratna), maka meskipun kalimat pertama benar, kesimpulan bisa salah.</p>\n      <img data-ann-id=\"732b55f0d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b55f/732b55f0d6c411f1b92b7692febed5c7.png\" data-img-id=\"img1\" class=\"annotation annotation-image\" src=\"image/7/32/b55f/732b55f0d6c411f1b92b7692febed5c7.png\" alt=\"Warm storybook-precision teaching diagram: a neat Venn-style composition with deep navy lines and painterly warm textures. Large circle labeled exactly &quot;Kursi dari kayu&quot; (big, legible). Inside it, a smaller circle labeled exactly &quot;Kursi di gudang Bu Ratna&quot;. Outside the circles place a single point labeled exactly &quot;Kursi Pak Agus&quot; with a coral question-mark symbol beside the point. Add a nearby label in coral with exact visible text: &quot;Premis tersembunyi: kursinya dari gudang ini&quot;. Include a small friendly illustration of Bu Ratna (woman with glasses and a measuring tape around her neck) standing at the side, not blocking diagram. Use accent colors teal/coral/amber/dusty blue, readable labels, diagram-first composition, and a small watermark 'zenleap.id' in the bottom-left. No other text.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 2 — Paus (kontras dekat, pola \"bisa salah kalau …\")</h2>\n      <p class=\"text-gray-700\">Kalimat: \"Paus itu mamalia, mamalia nyusuin anaknya, berarti paus yang lagi berenang itu lagi nyusuin.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Fakta tertulis: paus termasuk mamalia; mamalia menyusui anaknya.</li><li>Premis tersembunyi: semua mamalia sedang menyusui sekarang / setiap mamalia sedang menyusui.</li></ul>\n      <p class=\"text-gray-700\">Mengapa itu keliru: kenyataannya mamalia tidak selalu sedang menyusui — bisa jadi paus itu jantan atau paus betina yang tidak sedang menyusui.</p>\n      <p class=\"text-gray-700\">Ucapkan pola: \"Kesimpulannya bisa salah kalau paus itu jantan, atau paus itu nggak punya anak, atau sedang nggak menyusui.\" (pilih salah satu konkret)</p>\n      <img data-ann-id=\"732b7d01d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b7d0/732b7d01d6c411f1b92b7692febed5c7.png\" data-img-id=\"img2\" class=\"annotation annotation-image\" src=\"image/7/32/b7d0/732b7d01d6c411f1b92b7692febed5c7.png\" alt=\"Warm storybook-precision teaching card split into two vertical columns with clean deep-navy borders. Left column header exactly &quot;Premisnya bener&quot; (large). Under it two short lines exactly: &quot;paus mamalia&quot; and &quot;mamalia nyusuin&quot;. Right column header exactly &quot;Tapi kesimpulan salah kalau …&quot; (large). Under it two short lines exactly: &quot;paus jantan&quot; and &quot;paus nggak punya anak&quot;. Center or corner may have a small friendly whale icon for context, but no extra captions. Palette: deep navy text, teal/coral accents, soft painted background. Labels must be legible and exact. Watermark 'zenleap.id' bottom-left.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 3 — Pertanyaan yang mengandaikan (Bos Dewi &amp; Fikri)</h2>\n      <p class=\"text-gray-700\">Dialog: Bos Dewi tanya ke Fikri, \"Kenapa semua laporan tim kamu telat?\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Yang perlu diperhatikan: pertanyaan itu sudah mengandaikan (menyisipkan premis) bahwa semua laporan tim Fikri telat.</li><li>Premis terselip di pertanyaan: \"semua laporan tim kamu telat\" (L13-style assumptive question).</li></ul>\n      <p class=\"text-gray-700\">Bagaimana lihatnya: perhatikan kata \"semua\" — ini yang membuat pertanyaan mengandung asumsi. Langkah koreksi: tanggapi dengan memeriksa apakah memang semua laporan telat, atau hanya beberapa saja.</p>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 4 — Pengalaman tokoh vs kelompok sebenarnya (Tante Nunung)</h2>\n      <p class=\"text-gray-700\">Situasi: Tante Nunung cuma pernah lihat dua kucing tetangga yang oren. Dia bilang: \"Kucing di kompleks ini oren semua.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Dari pengalaman Tante Nunung yang pasti: ada kucing di kompleks yang oren.</li><li>Premis tersembunyi: dia mengeneralisasi pengalaman kecilnya ke semua kucing di kompleks.</li><li>Keadaan yang membantah kesimpulan: ada kucing lain di kompleks (mis. kucing hitam atau belang) yang Tante Nunung belum pernah lihat.</li></ul>\n      <img data-ann-id=\"732b7d00d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b7d0/732b7d00d6c411f1b92b7692febed5c7.png\" data-img-id=\"img3\" class=\"annotation annotation-image\" src=\"image/7/32/b7d0/732b7d00d6c411f1b92b7692febed5c7.png\" alt=\"Top-down simple map/plan of a small housing complex in warm storybook-precision style. Show a teal circular field of view covering two adjacent houses; inside those two houses place small orange cat icons. Outside that teal circle, show a black cat icon and a tabby (belang) cat icon. Add two visible labels: a teal label exactly &quot;Yang Tante Nunung lihat&quot; placed near the teal view circle, and a coral label exactly &quot;Yang sebenernya ada&quot; placed near the outside cats. Include a friendly illustration of Tante Nunung near the view circle. Use deep navy diagram lines, muted warm palette, clear readable labels, and watermark 'zenleap.id' bottom-left. No other text.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Cara praktis nulis \"Kesimpulannya bisa salah kalau …\" (sketch sederhana dan contoh)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Struktur: tulis kesimpulan yang orang buat, lalu tambahkan: \"Kesimpulannya bisa salah kalau [keadaan kongkret yang masih mungkin terjadi].\"</li><li>Contoh Bu Ratna: \"Kesimpulannya bisa salah kalau kursi Pak Agus dikirim langsung dari pabrik, bukan diambil dari gudang Bu Ratna.\"</li><li>Contoh paus: \"Kesimpulannya bisa salah kalau paus itu jantan atau paus betina yang sedang nggak menyusui.\"</li></ul>\n      <p class=\"text-gray-700\">Kenapa harus konkret: kalimat konkret menunjukkan bagaimana premis tertulis tetap benar, tapi simpulan tetap bisa runtuh.</p>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Beberapa kata dan tanda yang mesti diawasi</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Semua / semua orang / setiap: cepat bikin generalisasi. Cek apakah penulis benar-benar punya bukti untuk 'semua'.</li><li>Pasti / tentu: periksa asumsi yang nggak ditulis di balik kata itu.</li><li>Karena / jadi / berarti: sambungan sebab/konsekuensi — tanya premis apa yang dipakai.</li><li>Pertanyaan asumtif (\"Kenapa semua...?\"): pertanyaan itu sendiri memuat klaim.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Typical pitfalls (kesalahan umum) dan cara lurusin</h2>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>1) Menerima kesimpulan karena premis tertulis benar: Siasatnya — cari satu keadaan lain yang membuat simpulan salah tapi tidak melanggar premis yang ditulis.</li><li>2) Mencari premis tersembunyi cuma di kalimat yang sudah ditulis: premis tersembunyi kadang ada di asumsi dunia nyata, mis. asal muat barang, sumber pengambilan, waktu.</li><li>3) Menganggap pengalaman tokoh = keadaan keseluruhan: tanyakan apakah tokoh melihat seluruh domain atau cuma sebagian.</li></ol>\n      <p class=\"font-semibold text-gray-800\">Cara meluruskan (step-by-step):</p>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>a) Tandai fakta yang tertulis.</li><li>b) Tulis kesimpulan secara eksplisit.</li><li>c) Tanyakan: apa lagi harus benar supaya kesimpulan itu valid? Itu premis tersembunyi.</li><li>d) Buat satu keadaan nyata yang cocok premis tertulis tapi membuat simpulan salah. Ucapkan dengan pola \"Kesimpulannya bisa salah kalau …\".</li></ol>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Tips praktis untuk pembaca yang butuh langkah jelas (reading-challenged friendly)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Baca dua kali: pertama cari fakta tertulis, kedua cari kata-kata yang 'menyimpulkan' (semua, pasti, berarti).</li><li>Gambar kecil di kepala: buat lingkaran untuk apa yang diketahui; lihat apakah objek spesifik (mis. kursi Pak Agus) ada di lingkaran itu. Kalau nggak, tandai sebagai premis tersembunyi.</li><li>Kalau dapat pertanyaan yang langsung tuduh (\"Kenapa semua X…?\"), ubah dalam hati jadi: \"Apakah memang semua X?\" dan minta contoh atau bukti.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Checklist cepat sebelum percaya kesimpulan orang lain</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Apakah ada kata 'semua' atau 'pasti'? → hati-hati.</li><li>Apakah objek khusus (orang, kursi, laporan) disebut sebagai bagian domain yang dijelaskan? → periksa akses info tokoh.</li><li>Bisakah aku menemukan satu keadaan konkret yang mempertahankan premis tapi membatalkan simpulan? → kalau iya, simpulan itu rentan.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Catatan untuk level ini (Notes)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Level: Pemula yang belajar membaca inferensi sederhana dari teks sehari-hari.</li><li>Fokus: temukan premis tersembunyi, ucapkan keadaan kontra sebagai kalimat lengkap \"Kesimpulannya bisa salah kalau …\" dan bedakan pengalaman tokoh dengan keadaan objektif.</li><li>Saran belajar: ulangi dengan contoh-observasi singkat di sekitar (toko, kelas, tetangga). Latihan produksi dan penilaian ada di proset terpisah.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Penutup singkat</h2>\n      <p class=\"text-gray-700\">Kesimpulan nyelip itu jebakan umum — gampang kelihatan masuk akal karena premis tertulis bener. Kuncinya: selalu cari apa lagi yang harus benar supaya simpulan itu benar; kalau kamu bisa bilang satu keadaan nyata yang menolak simpulan tanpa menolak fakta tertulis, hapus kepercayaan mutlak pada simpulan itu. Mulai dari contoh Bu Ratna, paus, pertanyaan Bos Dewi, dan Tante Nunung — semua latihan itu melatih kamu melihat premis tersembunyi dan mengucapkan \"Kesimpulannya bisa salah kalau …\" secara konkret.</p>\n    </section>\n  </article>\n</main>\n",
+      "content": "<main class=\"min-h-screen bg-gradient-to-b from-amber-50 via-white to-indigo-50\">\n  <article class=\"mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8\">\n    <header class=\"space-y-2\">\n      <h1 class=\"text-2xl font-semibold text-gray-800\">Pembuka singkat</h1>\n      <p class=\"text-gray-700\">Di lesson ini lo bakal belajar cara membaca kesimpulan sehari-hari yang kelihatan logis — tapi sebenernya ‘nyelip’ premis yang nggak ditulis. Penting: kalau nggak bisa nemuin premis tersembunyi, kita bakal anggap sesuatu sebagai benar padahal cuma pengalaman satu orang. Risiko: salah nangkap, salah tuduh, atau salah ngambil keputusan. Oke, langsung ke target: setelah baca ini lo bisa menunjuk premis tersembunyi, bilang keadaan yang bikin kesimpulan salah meskipun premis ditulis benar, dan nulis pola lengkap \"Kesimpulannya bisa salah kalau …\".</p>\n    </header>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Apa itu \"kesimpulan yang nyelip\" — cara gampang</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Permukaan: ada pernyataan yang terlihat mengikuti dari fakta yang ditulis (misal: \"Semua kursi di gudang saya dari kayu. Kursi yang dipesen Pak Agus pasti dari kayu.\")</li><li>Yang nyelip: ada asumsi tambahan yang nggak ditulis tapi perlu supaya simpulan itu benar (misal: kursi Pak Agus harusnya diambil dari gudang Bu Ratna). Itu namanya premis tersembunyi.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Langkah baca sederhana (step-by-step, buat yang suka langsung praktik)</h2>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>1) Baca fakta yang tertulis. Tandai kata-kata penentu: semua, pasti, berarti, karena, semua laporan, dll.</li><li>2) Tanya: apa yang harus benar selain yang tertulis supaya kesimpulan itu naik? Itu premis tersembunyi.</li><li>3) Coba temukan keadaan konkret yang bikin kesimpulan salah walau premis tertulis tetap benar. Ucapin: \"Kesimpulannya bisa salah kalau …\" dan isi dengan keadaan itu.</li><li>4) Bedakan informasi yang tokoh tahu dari keadaan dunia sebenarnya—jangan anggap pengalaman satu orang mewakili seluruh kelompok.</li></ol>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 1 — Bu Ratna (diagram + analisis)</h2>\n      <p class=\"text-gray-700\">Situasi: Bu Ratna bilang: \"Semua kursi di gudang saya dari kayu. Kursi yang dipesen Pak Agus pasti dari kayu.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Fakta tertulis: semua kursi di gudang Bu Ratna dari kayu.</li><li>Kesimpulan yang muncul: kursi Pak Agus dari kayu.</li><li>Premis tersembunyi yang diperlukan: kursi Pak Agus itu diambil dari gudang Bu Ratna.</li></ul>\n      <p class=\"text-gray-700\">Penjelasan: kalau kursi Pak Agus dikirim langsung dari pabrik ke rumah Pak Agus (bukan dari gudang Bu Ratna), maka meskipun kalimat pertama benar, kesimpulan bisa salah.</p>\n      <img data-ann-id=\"732b55f0d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b55f/732b55f0d6c411f1b92b7692febed5c7.png\" data-img-id=\"img1\" class=\"annotation annotation-image\" src=\"image/7/32/b55f/732b55f0d6c411f1b92b7692febed5c7.png\" alt=\"Warm storybook-precision teaching diagram: a neat Venn-style composition with deep navy lines and painterly warm textures. Large circle labeled exactly &quot;Kursi dari kayu&quot; (big, legible). Inside it, a smaller circle labeled exactly &quot;Kursi di gudang Bu Ratna&quot;. Outside the circles place a single point labeled exactly &quot;Kursi Pak Agus&quot; with a coral question-mark symbol beside the point. Add a nearby label in coral with exact visible text: &quot;Premis tersembunyi: kursinya dari gudang ini&quot;. Include a small friendly illustration of Bu Ratna (woman with glasses and a measuring tape around her neck) standing at the side, not blocking diagram. Use accent colors teal/coral/amber/dusty blue, readable labels, diagram-first composition, and a small watermark 'zenleap.id' in the bottom-left. No other text.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 2 — Paus (kontras dekat, pola \"bisa salah kalau …\")</h2>\n      <p class=\"text-gray-700\">Kalimat: \"Paus itu mamalia, mamalia nyusuin anaknya, berarti paus yang lagi berenang itu lagi nyusuin.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Fakta tertulis: paus termasuk mamalia; mamalia menyusui anaknya.</li><li>Premis tersembunyi: semua mamalia sedang menyusui sekarang / setiap mamalia sedang menyusui.</li></ul>\n      <p class=\"text-gray-700\">Mengapa itu keliru: kenyataannya mamalia tidak selalu sedang menyusui — bisa jadi paus itu jantan atau paus betina yang tidak sedang menyusui.</p>\n      <p class=\"text-gray-700\">Ucapkan pola: \"Kesimpulannya bisa salah kalau paus itu jantan, atau paus itu nggak punya anak, atau sedang nggak menyusui.\" (pilih salah satu konkret)</p>\n      <img data-ann-id=\"732b7d01d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b7d0/732b7d01d6c411f1b92b7692febed5c7.png\" data-img-id=\"img2\" class=\"annotation annotation-image\" src=\"image/7/32/b7d0/732b7d01d6c411f1b92b7692febed5c7.png\" alt=\"Warm storybook-precision teaching card split into two vertical columns with clean deep-navy borders. Left column header exactly &quot;Premisnya bener&quot; (large). Under it two short lines exactly: &quot;paus mamalia&quot; and &quot;mamalia nyusuin&quot;. Right column header exactly &quot;Tapi kesimpulan salah kalau …&quot; (large). Under it two short lines exactly: &quot;paus jantan&quot; and &quot;paus nggak punya anak&quot;. Center or corner may have a small friendly whale icon for context, but no extra captions. Palette: deep navy text, teal/coral accents, soft painted background. Labels must be legible and exact. Watermark 'zenleap.id' bottom-left.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 3 — Pertanyaan yang mengandaikan (Bos Dewi &amp; Fikri)</h2>\n      <p class=\"text-gray-700\">Dialog: Bos Dewi tanya ke Fikri, \"Kenapa semua laporan tim kamu telat?\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Yang perlu diperhatikan: pertanyaan itu sudah mengandaikan (menyisipkan premis) bahwa semua laporan tim Fikri telat.</li><li>Premis terselip di pertanyaan: \"semua laporan tim kamu telat\" (L13-style assumptive question).</li></ul>\n      <p class=\"text-gray-700\">Bagaimana lihatnya: perhatikan kata \"semua\" — ini yang membuat pertanyaan mengandung asumsi. Langkah koreksi: tanggapi dengan memeriksa apakah memang semua laporan telat, atau hanya beberapa saja.</p>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Contoh 4 — Pengalaman tokoh vs kelompok sebenarnya (Tante Nunung)</h2>\n      <p class=\"text-gray-700\">Situasi: Tante Nunung cuma pernah lihat dua kucing tetangga yang oren. Dia bilang: \"Kucing di kompleks ini oren semua.\"</p>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Dari pengalaman Tante Nunung yang pasti: ada kucing di kompleks yang oren.</li><li>Premis tersembunyi: dia mengeneralisasi pengalaman kecilnya ke semua kucing di kompleks.</li><li>Keadaan yang membantah kesimpulan: ada kucing lain di kompleks (mis. kucing hitam atau belang) yang Tante Nunung belum pernah lihat.</li></ul>\n      <img data-ann-id=\"732b7d00d6c411f1b92b7692febed5c7\" data-ann-type=\"image\" data-ann-path=\"image/7/32/b7d0/732b7d00d6c411f1b92b7692febed5c7.png\" data-img-id=\"img3\" class=\"annotation annotation-image\" src=\"image/7/32/b7d0/732b7d00d6c411f1b92b7692febed5c7.png\" alt=\"Top-down simple map/plan of a small housing complex in warm storybook-precision style. Show a teal circular field of view covering two adjacent houses; inside those two houses place small orange cat icons. Outside that teal circle, show a black cat icon and a tabby (belang) cat icon. Add two visible labels: a teal label exactly &quot;Yang Tante Nunung lihat&quot; placed near the teal view circle, and a coral label exactly &quot;Yang sebenernya ada&quot; placed near the outside cats. Include a friendly illustration of Tante Nunung near the view circle. Use deep navy diagram lines, muted warm palette, clear readable labels, and watermark 'zenleap.id' bottom-left. No other text.\">\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Cara praktis nulis \"Kesimpulannya bisa salah kalau …\" (sketch sederhana dan contoh)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Struktur: tulis kesimpulan yang orang buat, lalu tambahkan: \"Kesimpulannya bisa salah kalau [keadaan kongkret yang masih mungkin terjadi].\"</li><li>Contoh Bu Ratna: \"Kesimpulannya bisa salah kalau kursi Pak Agus dikirim langsung dari pabrik, bukan diambil dari gudang Bu Ratna.\"</li><li>Contoh paus: \"Kesimpulannya bisa salah kalau paus itu jantan atau paus betina yang sedang nggak menyusui.\"</li></ul>\n      <p class=\"text-gray-700\">Kenapa harus konkret: kalimat konkret menunjukkan bagaimana premis tertulis tetap benar, tapi simpulan tetap bisa runtuh.</p>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Beberapa kata dan tanda yang mesti diawasi</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Semua / semua orang / setiap: cepat bikin generalisasi. Cek apakah penulis benar-benar punya bukti untuk 'semua'.</li><li>Pasti / tentu: periksa asumsi yang nggak ditulis di balik kata itu.</li><li>Karena / jadi / berarti: sambungan sebab/konsekuensi — tanya premis apa yang dipakai.</li><li>Pertanyaan asumtif (\"Kenapa semua...?\"): pertanyaan itu sendiri memuat klaim.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Typical pitfalls (kesalahan umum) dan cara lurusin</h2>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>1) Menerima kesimpulan karena premis tertulis benar: Siasatnya — cari satu keadaan lain yang membuat simpulan salah tapi tidak melanggar premis yang ditulis.</li><li>2) Mencari premis tersembunyi cuma di kalimat yang sudah ditulis: premis tersembunyi kadang ada di asumsi dunia nyata, mis. asal muat barang, sumber pengambilan, waktu.</li><li>3) Menganggap pengalaman tokoh = keadaan keseluruhan: tanyakan apakah tokoh melihat seluruh domain atau cuma sebagian.</li></ol>\n      <p class=\"font-semibold text-gray-800\">Cara meluruskan (step-by-step):</p>\n      <ol class=\"list-none list-inside text-gray-700 space-y-2\"><li>a) Tandai fakta yang tertulis.</li><li>b) Tulis kesimpulan secara eksplisit.</li><li>c) Tanyakan: apa lagi harus benar supaya kesimpulan itu valid? Itu premis tersembunyi.</li><li>d) Buat satu keadaan nyata yang cocok premis tertulis tapi membuat simpulan salah. Ucapkan dengan pola \"Kesimpulannya bisa salah kalau …\".</li></ol>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Tips praktis untuk pembaca yang butuh langkah jelas (reading-challenged friendly)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Baca dua kali: pertama cari fakta tertulis, kedua cari kata-kata yang 'menyimpulkan' (semua, pasti, berarti).</li><li>Gambar kecil di kepala: buat lingkaran untuk apa yang diketahui; lihat apakah objek spesifik (mis. kursi Pak Agus) ada di lingkaran itu. Kalau nggak, tandai sebagai premis tersembunyi.</li><li>Kalau dapat pertanyaan yang langsung tuduh (\"Kenapa semua X…?\"), ubah dalam hati jadi: \"Apakah memang semua X?\" dan minta contoh atau bukti.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Checklist cepat sebelum percaya kesimpulan orang lain</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Apakah ada kata 'semua' atau 'pasti'? → hati-hati.</li><li>Apakah objek khusus (orang, kursi, laporan) disebut sebagai bagian domain yang dijelaskan? → periksa akses info tokoh.</li><li>Bisakah aku menemukan satu keadaan konkret yang mempertahankan premis tapi membatalkan simpulan? → kalau iya, simpulan itu rentan.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Catatan untuk level ini (Notes)</h2>\n      <ul class=\"list-disc list-inside text-gray-700 space-y-2\"><li>Level: Pemula yang belajar membaca inferensi sederhana dari teks sehari-hari.</li><li>Fokus: temukan premis tersembunyi, ucapkan keadaan kontra sebagai kalimat lengkap \"Kesimpulannya bisa salah kalau …\" dan bedakan pengalaman tokoh dengan keadaan objektif.</li><li>Saran belajar: ulangi dengan contoh-observasi singkat di sekitar (toko, kelas, tetangga). Latihan produksi dan penilaian ada di proset terpisah.</li></ul>\n    </section>\n    <section class=\"space-y-4\">\n      <h2 class=\"text-lg font-medium text-gray-800\">Penutup singkat</h2>\n      <p class=\"text-gray-700\">Kesimpulan nyelip itu jebakan umum — gampang kelihatan masuk akal karena premis tertulis bener. Kuncinya: selalu cari apa lagi yang harus benar supaya simpulan itu benar; kalau kamu bisa bilang satu keadaan nyata yang menolak simpulan tanpa menolak fakta tertulis, hapus kepercayaan mutlak pada simpulan itu. Mulai dari contoh Bu Ratna, paus, pertanyaan Bos Dewi, dan Tante Nunung — semua latihan itu melatih kamu melihat premis tersembunyi dan mengucapkan \"Kesimpulannya bisa salah kalau …\" secara konkret.</p>\n    </section>\n  </article>\n</main>\n"
+    }
+  ]
+}
