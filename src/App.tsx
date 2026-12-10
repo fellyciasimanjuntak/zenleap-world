@@ -10,6 +10,7 @@ import { Heavens } from './components/Heavens'
 import { WorldCamera } from './components/WorldCamera'
 import { WorldHUD } from './components/WorldHUD'
 import { ProfileOverview } from './components/ProfileOverview'
+import { ZencorePractice } from './components/practice/ZencorePractice'
 import './style.css'
 
 function Archipelago(){
@@ -30,6 +31,7 @@ export default function App(){
   const [cameraReset,resetCamera]=useState(0)
   const [full,setFull]=useState(false)
   const [developer,setDeveloper]=useState(false)
+  const [practice,setPractice]=useState(false)
   const viewport=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const update=()=>setFull(document.fullscreenElement===viewport.current)
@@ -47,7 +49,8 @@ export default function App(){
     void viewport.current?.requestFullscreen?.().catch(()=>undefined)
   }
   return <main className={full?'is-fullscreen':''}>
-    {!full&&<ProfileOverview onFullscreen={toggleFullscreen} onDeveloper={()=>setDeveloper(true)}><div className="world-viewport" ref={viewport}>
+    {practice&&<ZencorePractice onClose={()=>setPractice(false)}/>}
+    {!practice&&!full&&<ProfileOverview onFullscreen={toggleFullscreen} onDeveloper={()=>setDeveloper(true)} onPractice={()=>setPractice(true)}><div className="world-viewport" ref={viewport}>
       <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
         gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
         <color attach="background" args={['#0d192c']}/>
@@ -55,7 +58,7 @@ export default function App(){
       </Canvas>
       <WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
     </div></ProfileOverview>}
-    {full&&<div className="world-viewport" ref={viewport}>
+    {!practice&&full&&<div className="world-viewport" ref={viewport}>
       <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
         <color attach="background" args={['#0d192c']}/><Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
       </Canvas><WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>

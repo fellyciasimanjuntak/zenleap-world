@@ -6,7 +6,7 @@ function Bar({ value, color='yellow' }: { value:number; color?:'yellow'|'green'|
   return <span className={'profile-bar '+color}><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></span>
 }
 
-export function ProfileOverview({ children, onFullscreen, onDeveloper }: { children: ReactNode; onFullscreen:()=>void; onDeveloper:()=>void }) {
+export function ProfileOverview({ children, onFullscreen, onDeveloper, onPractice }: { children: ReactNode; onFullscreen:()=>void; onDeveloper:()=>void; onPractice?:()=>void }) {
   const w=useWorld()
   const [tab,setTab]=useState<'sky'|'islands'|'civilization'|'ships'|'passport'>('sky')
   const statsRef=useRef<HTMLElement>(null)
@@ -28,7 +28,7 @@ export function ProfileOverview({ children, onFullscreen, onDeveloper }: { child
       <aside className="profile-stats" ref={statsRef}>
         <h1>Dunia Bila</h1>
         <p className="profile-intro">Tiap skill yang lo selesaiin ngebentuk dunia ini. Bintang makin terang, pulau makin tinggi, laut makin dalam.</p>
-        <div className="profile-actions"><button className="primary-action">Bagikan ke Story</button><button>Download gambar</button><button onClick={onFullscreen}>Buka dunia penuh</button></div>
+        <div className="profile-actions"><button className="primary-action" onClick={onPractice}>Coba practice</button><button>Bagikan ke Story</button><button>Download gambar</button><button onClick={onFullscreen}>Buka dunia penuh</button></div>
         <div className="near-level"><span>Paling dekat naik level</span><b>{closest?xpToNextLevel(closest.xp):0} XP lagi, {closest?.name ?? 'semua skill'} naik ke Lv {closest?Math.floor(closest.xp/100)+1:100}</b></div>
         <nav className="profile-tabs" aria-label="Peta dunia"><button className={tab==='sky'?'active':''} onClick={()=>setTab('sky')}>Langit</button><button className={tab==='islands'?'active':''} onClick={()=>setTab('islands')}>Pulau</button><button className={tab==='civilization'?'active':''} onClick={()=>setTab('civilization')}>Peradaban</button><button className={tab==='ships'?'active':''} onClick={()=>setTab('ships')}>Kapal</button><button className={tab==='passport'?'active':''} onClick={()=>setTab('passport')}>Passport</button></nav>
         {tab==='sky'&&<section><h3 className="section-title sky-title">Langit · Peta Kemampuan</h3><div className="critical-row"><b>Rasi Critical Thinking</b><strong>Lv {critical}</strong></div>{w.thinking.map((v,i)=><div className="stat-row" key={i}><span>{['Scientific Thinking','Logical Reasoning','Analytical Thinking'][i]}</span><Bar value={v} /><strong>Lv {v}</strong></div>)}<div className="subsection">Skill dasar</div><div className="stat-row"><span>Quantitative Reasoning <em>· matahari redup</em></span><Bar value={w.math}/><strong>Lv {w.math}</strong></div><div className="stat-row"><span>Reading Comprehension <em>· bulan separuh</em></span><Bar value={w.reading}/><strong>Lv {w.reading}</strong></div></section>}
