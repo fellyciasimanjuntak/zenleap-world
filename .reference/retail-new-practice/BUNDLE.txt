@@ -1,0 +1,4718 @@
+===== src/components/new-learning/practice/session/frame.tsx =====
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { RotateCcw, X } from "lucide-react";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
+import { LanguageFlag } from "@/components/common/language-flag";
+import { toPositionLines } from "@/components/new-learning/practice/record/position";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { LeaveSessionConfirm } from "@/components/session/practice/back-to-study-button";
+import type { SessionModeV2 } from "@/types/practice-v2";
+import { cn } from "@/lib/utils";
+
+/**
+ * Brilliant-style step dots: one pill per problem, the current one ringed. The
+ * pills are `flex-1` under a fixed cap, so three of them sit at full size while
+ * a twenty-problem session compresses evenly instead of overflowing the row.
+ */
+export function SessionSteps({
+  current,
+  total,
+}: {
+  current: number;
+  total: number;
+}) {
+  return (
+    <div
+      // `w-full`, not `flex-1`: the wrapper is a column now, where `flex-1`
+      // would stretch the dots vertically instead of filling the row.
+      className="flex w-full items-center justify-center gap-2 lg:gap-3"
+      role="progressbar"
+      aria-label="Session progress"
+      aria-valuemin={1}
+      aria-valuemax={total}
+      aria-valuenow={current}
+    >
+      {Array.from({ length: total }, (_, index) => {
+        const step = index + 1;
+
+        return (
+          <span
+            key={index}
+            className={cn(
+              "h-3 min-w-0 max-w-4 flex-1 rounded-full transition-all duration-200",
+              step <= current
+                ? "bg-linear-to-b from-[var(--primary-gradient-from)] to-primary shadow-[inset_0_1px_0_rgb(255_255_255/28%)]"
+                : "bg-primary/20 ring-1 ring-inset ring-primary/30",
+              step === current &&
+                "outline-2 outline-offset-[3px] outline-[var(--primary-gradient-from)] shadow-[0_0_16px_color-mix(in_srgb,var(--primary-gradient-from)_50%,transparent),inset_0_1px_0_rgb(255_255_255/30%)]",
+            )}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Which course, and where in it — "Lesson 2" over "Materi 6/6", with the
+ * course's flag beside them. Stacked rather than run together on one line so
+ * the block stays narrow: it shares its row with the step pills, which have to
+ * sit dead centre, and a wide chip here eats the room they centre in.
+ *
+ * The flag is sized outright, at the 3:2 every one of these flags is drawn on
+ * and about as tall as the two lines beside it. It cannot be stretched to
+ * them: the flags are `<svg>` with no intrinsic width, so `w-auto` falls back
+ * to the 300px CSS default and the thing balloons — and being `shrink-0` it
+ * then squeezes the text to nothing, which reads as the lines having vanished.
+ *
+ * Renders on whatever it is given: a session that resolved no position line
+ * (adaptive draws are not standing at any one lesson) still flies the flag,
+ * and a record written before the course fields existed still shows the lines.
+ */
+function SessionPlace({
+  langCode,
+  courseName,
+  position,
+}: {
+  langCode?: string;
+  courseName?: string;
+  position?: string[];
+}) {
+  const lines = toPositionLines(position);
+  if (!langCode && lines.length === 0) return null;
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {langCode ? (
+        <LanguageFlag
+          code={langCode}
+          name={courseName}
+          className="h-7 w-[2.625rem] shrink-0"
+        />
+      ) : null}
+      {lines.length > 0 ? (
+        <div className="flex min-w-0 flex-col justify-center leading-tight">
+          {lines.map((line) => (
+            <span
+              key={line}
+              className="truncate text-xs  tabular-nums text-muted-foreground"
+            >
+              {line}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The chrome every session screen sits in: the exit control, the progress
+ * header, and the leave confirmation behind it.
+ */
+export function SessionFrame({
+  current,
+  total,
+  mode,
+  wide = false,
+  showsProgress = true,
+  floats = false,
+  desktopOnlyChrome = false,
+  className,
+  langCode,
+  courseName,
+  position,
+  onExit,
+  children,
+}: {
+  current: number;
+  total: number;
+  /**
+   * A wider column, for a note: prose read end to end needs more room than the
+   * problem screens, which are sized around their answer controls.
+   */
+  wide?: boolean;
+  /**
+   * The bar sits over scrolling content rather than above it. A note is a page
+   * the prose scrolls under, so its exit has to stay reachable at the bottom
+   * of a long reading; a soal never scrolls under its own header.
+   */
+  floats?: boolean;
+  /**
+   * This frame is one panel of a run that carries its own page chrome. The
+   * feed's header holds the wordmark and the corner control for the whole
+   * scroll, so the panel draws neither: it keeps only the row that is actually
+   * its own — the place, the step dots and the counter.
+   */
+  desktopOnlyChrome?: boolean;
+  /** Layout of the frame inside its parent panel. */
+  className?: string;
+  /**
+   * The pill row and the counter beside it. Off in the mobile feed: a soal
+   * there is one panel in a continuous scroll, and a progress readout pinned
+   * over every screen of it was noise the scroll itself already answers.
+   */
+  showsProgress?: boolean;
+  /** Reported by the session payload, not chosen here. */
+  mode?: SessionModeV2;
+  /**
+   * The course's flag and the session's place in the syllabus, for the desktop
+   * bar. The compact bar leaves them out: at phone width the row has the logo,
+   * the counter and the exit to fit already.
+   */
+  langCode?: string;
+  courseName?: string;
+  position?: string[];
+  /**
+   * Left out when the exit lives outside the frame. The mobile feed stacks many
+   * of these in one scroll and floats a single exit over all of them, rather
+   * than repeating one per panel.
+   */
+  onExit?: () => void;
+  children: ReactNode;
+}) {
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+
+  /*
+   * The wordmark and the exit belong to the page. Inside a run the feed's own
+   * header carries them for every panel at once — which is the point: one that
+   * scrolls away with the panel and comes back identical on the next is not a
+   * header. What is left to this frame is the panel's own row.
+   */
+  const drawsPageChrome = !desktopOnlyChrome;
+  /*
+   * With that row gone too — no pills, no counter, nothing of its own — the
+   * bar has nothing left to hold, and an empty one is just 40px pushing the
+   * soal down the panel.
+   */
+  const hasChrome =
+    (drawsPageChrome && Boolean(onExit)) || showsProgress || mode === "review";
+
+  return (
+    <div
+      className={cn(
+        hasChrome
+          ? desktopOnlyChrome
+            ? "flex min-h-full flex-col"
+            : "flex h-full flex-col overflow-y-auto"
+          : "flex min-h-full flex-col",
+        className,
+      )}
+    >
+      {hasChrome ? (
+        <>
+          {/* Compact: logo + count. The X+pills bar below is desktop only. */}
+          {!desktopOnlyChrome ? (
+            <div className="w-full shrink-0 border-b border-border/60 bg-background px-3 py-1.5 dark:border-white/10 md:hidden">
+              <div className="mx-auto flex h-7 w-full max-w-3xl items-center justify-between gap-3">
+                <BrandWordmark className="h-4 shrink-0 [&_img]:h-4 [&_img]:w-auto [&_svg]:h-4 [&_svg]:w-auto" />
+                <div className="flex min-w-0 items-center gap-2">
+                  {showsProgress ? (
+                    <span className="shrink-0 text-xs font-bold tabular-nums text-muted-foreground">
+                      {current} / {total}
+                    </span>
+                  ) : null}
+                  {onExit ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setShowLeaveConfirm(true)}
+                      aria-label="Back to course"
+                      className="size-7 shrink-0 rounded-full hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {/*
+            One bar, two surfaces. Floating, it is frosted and sticky so a
+            note's prose can scroll beneath it and the exit stays reachable at
+            the bottom of a long reading; in flow, it is plain, because a soal
+            never scrolls under its own header.
+          */}
+          <div
+            className={cn(
+              "hidden w-full md:block",
+              floats
+                ? "sticky top-0 z-20 border-b border-white/40 bg-white/45 px-4 py-2 shadow-[inset_0_-1px_0_0_rgb(255_255_255/70%)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#1a1a1a]/45 dark:shadow-[inset_0_-1px_0_0_rgb(255_255_255/8%)]"
+                : "px-4 pb-6",
+              !floats &&
+                /*
+                  Clear of the run's header, which is laid over this panel
+                  rather than stacked above it — without the room, the flag and
+                  the place would ride up under the wordmark at `md`, where the
+                  panel's column is nearly the full width of the screen.
+                */
+                (drawsPageChrome ? "pt-3 sm:pt-4" : "pt-16"),
+            )}
+          >
+              {/*
+                Two tiers rather than one row. The wordmark and the exit belong
+                to the page, so they ride its edges at the very top; the place,
+                the dots and the counter belong to the soal, so they sit lower
+                on the soal's own `max-w-3xl` column. Levelling all five on one
+                line is what left the two ends looking stranded — they were
+                pinned to an edge the middle has no relationship to.
+              */}
+              {drawsPageChrome ? (
+              <div className="flex w-full items-center justify-between gap-4 sm:px-4">
+                <BrandWordmark className="h-5 shrink-0 [&_img]:h-6 [&_img]:w-auto [&_svg]:h-6 [&_svg]:w-auto" />
+                {onExit ? (
+                  /*
+                   * The same frosted circle the mobile run floats in its
+                   * corner, and the one the course cover's HUD carries — which
+                   * is what the learner last pressed to get here. Its fill is
+                   * the glass rather than a variant's background, so hover is
+                   * brightness and the variant's own background stays off.
+                   */
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowLeaveConfirm(true)}
+                    aria-label="Back to course"
+                    className="glass-pill size-10 shrink-0 rounded-full text-primary transition-[filter] hover:bg-transparent hover:text-primary hover:brightness-105 active:brightness-95 dark:text-white dark:hover:bg-transparent dark:hover:text-white"
+                  >
+                    <X className="size-5" />
+                  </Button>
+                ) : null}
+              </div>
+              ) : null}
+            {/*
+              Three equal thirds, each `min-w-0` so none can claim more than
+              its share. That is what puts the pills on the row's true centre —
+              and the row is the soal's own column, so they land on the page's
+              centre too. Sizing the middle to whatever the place and the
+              counter left over is what had them sitting off to one side.
+
+              Dropped whole on a note, which has neither progress nor a place:
+              an empty row is just a margin pushing the reading down.
+            */}
+            {showsProgress || mode === "review" ? (
+              <div
+                className={cn(
+                  "mx-auto flex w-full max-w-3xl items-center gap-4 px-4",
+                  // The gap to the wordmark above — which a run's panel has not
+                  // got, its header being outside the panel altogether.
+                  drawsPageChrome && "mt-4",
+                )}
+              >
+                <div className="flex min-w-0 flex-1 justify-start">
+                  <SessionPlace
+                    langCode={langCode}
+                    courseName={courseName}
+                    position={position}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-1 justify-center">
+                  {showsProgress ? (
+                    <SessionSteps current={current} total={total} />
+                  ) : null}
+                </div>
+                <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                  {mode === "review" ? (
+                    <Badge variant="secondary" className="gap-1.5">
+                      <RotateCcw className="size-3.5" />
+                      Review
+                    </Badge>
+                  ) : null}
+                  {showsProgress ? (
+                    <span className="text-base font-bold tabular-nums lg:text-lg">
+                      {current} / {total}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+      <div
+        className={cn(
+          "mx-auto flex w-full flex-1 flex-col sm:px-0",
+          wide ? "max-w-3xl" : "max-w-3xl",
+        )}
+      >
+        {children}
+      </div>
+      {drawsPageChrome && onExit ? (
+        <LeaveSessionConfirm
+          open={showLeaveConfirm}
+          onOpenChange={setShowLeaveConfirm}
+          onConfirm={onExit}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/session/view.tsx =====
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { LoadingState } from "@/components/common/state/loading";
+import { SessionFrame } from "@/components/new-learning/practice/session/frame";
+import { NoteStep } from "@/components/new-learning/practice/session/note-step";
+import { ProblemStep } from "@/components/new-learning/practice/session/problem-step";
+import {
+  isMissingNoteSession,
+  isNoteSession,
+} from "@/components/new-learning/practice/session/note-session";
+import { getLangCodeFromSpeechLang } from "@/lib/speech-lang";
+import {
+  useSessionRunner,
+  type SessionProgress,
+  type SessionProgressReport,
+} from "@/components/new-learning/practice/session/use-session-runner";
+import type {
+  SessionDataV2,
+  SessionModeV2,
+  SubmitSessionDataV2,
+} from "@/types/practice-v2";
+
+interface SessionViewProps {
+  session: SessionDataV2;
+  label: string;
+  onExit: () => void;
+  /**
+   * Advances the sequential flow to the next piece of content. Absent for
+   * sessions with no "next" (adaptive, one-off lesson practice).
+   */
+  onAdvance?: () => void;
+  /**
+   * The session has been submitted. The practice route navigates to
+   * `/practice/[id]/result` — this view no longer renders that screen.
+   */
+  onSubmitted: (result: SubmitSessionDataV2) => void;
+  /** Reports the current problem so the caller can mirror it into the URL. */
+  onProblemChange?: (index: number) => void;
+  /**
+   * BCP 47 tag of the course being practised, handed to the browser's speech
+   * recognition for `speaking-algo`.
+   */
+  speechLang?: string;
+  /**
+   * The course's flag and the session's place in the syllabus, both resolved
+   * at launch. Header decoration only — every screen here works without them.
+   */
+  langCode?: string;
+  courseName?: string;
+  position?: string[];
+  /**
+   * Progress restored from a previous page load. Recordings are not part of it
+   * — they live in IndexedDB, and an ungraded one has to be recorded again.
+   */
+  restoredProgress?: SessionProgress;
+  /**
+   * Reports answers, grading, the result and where the learner is in the review
+   * so the caller can persist them.
+   */
+  onProgressChange?: (progress: SessionProgressReport) => void;
+}
+
+/** Present on practice sessions; a note session has no mode. */
+function getSessionMode(session: SessionDataV2): SessionModeV2 | undefined {
+  return "session-mode" in session ? session["session-mode"] : undefined;
+}
+
+/**
+ * The session screen. It picks which of the three states to draw — a reading,
+ * a soal, or the empty payload — and leaves the answering to `useSessionRunner`
+ * and the chrome to `SessionFrame`.
+ */
+export function SessionView({
+  session,
+  label,
+  onExit,
+  onAdvance,
+  onSubmitted,
+  onProblemChange,
+  restoredProgress,
+  onProgressChange,
+  speechLang,
+  langCode,
+  courseName,
+  position,
+}: SessionViewProps) {
+  const runner = useSessionRunner({
+    session,
+    onAdvance,
+    onSubmitted,
+    onProblemChange,
+    onProgressChange,
+    restoredProgress,
+    speechLang,
+  });
+
+  if (runner.result) {
+    return <LoadingState message="Menyiapkan hasil…" />;
+  }
+
+  if (isNoteSession(session)) {
+    return (
+      <NoteStep
+        note={session.note}
+        isSubmitting={runner.isSubmitting}
+        error={runner.error}
+        hasNext={Boolean(onAdvance)}
+        onSubmit={() =>
+          void runner.submitSession({ advance: Boolean(onAdvance) })
+        }
+        onExit={onExit}
+      />
+    );
+  }
+
+  if (!runner.problem) {
+    return (
+      <SessionFrame current={1} total={1} onExit={onExit}>
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle>
+              {isMissingNoteSession(session)
+                ? "Belum ada catatan"
+                : "Tidak ada soal"}
+            </CardTitle>
+            <CardDescription>{label}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" className="w-fit" onClick={onExit}>
+              Kembali
+            </Button>
+          </CardContent>
+        </Card>
+      </SessionFrame>
+    );
+  }
+
+  return (
+    <SessionFrame
+      current={runner.index + 1}
+      total={runner.problems.length}
+      mode={getSessionMode(session)}
+      // Sessions already open when the course fields shipped have no
+      // `langCode`; their speech tag still names the language.
+      langCode={langCode ?? getLangCodeFromSpeechLang(speechLang)}
+      courseName={courseName}
+      position={position}
+      onExit={onExit}
+    >
+      <div className="flex flex-1 items-start justify-center pb-10">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-6 p-4 sm:pb-6 md:pt-0">
+          <ProblemStep
+            runner={runner}
+            problem={runner.problem}
+            speechLang={speechLang}
+          />
+        </div>
+      </div>
+    </SessionFrame>
+  );
+}
+
+===== src/components/new-learning/practice/session/problem-step.tsx =====
+"use client";
+
+import { useRef } from "react";
+import {
+  PracticeSubmitButton,
+  PracticeSubmitHiddenContext,
+  PracticeSubmittingContext,
+} from "@/components/session/practice/submit-button";
+import { ReportButton } from "@/components/session/shared/report";
+import { LEGACY_PROBLEM_TYPES } from "@/components/new-learning/practice/types/problem-types";
+import { ProblemView } from "@/components/new-learning/practice/types/problem-view";
+import { PronunciationReview } from "@/components/new-learning/practice/types/pronunciation";
+import { getQuestionTypeLabel } from "@/components/new-learning/practice/types/labels";
+import { isAnswerReady } from "@/components/new-learning/practice/types/answer";
+import type { SessionRunner } from "@/components/new-learning/practice/session/use-session-runner";
+import type { PracticeProblemV2 } from "@/types/practice-v2";
+import { cn } from "@/lib/utils";
+
+/**
+ * One soal on screen: its type, the renderer for its family, and the single
+ * control that moves the session on.
+ *
+ * Which control that is depends on where the soal stands. Legacy renderers
+ * carry their own submit button; a graded pronunciation shows its score screen
+ * with Continue attached to it; a graded speaking has already been uploaded in
+ * the background and only needs Continue. Everything else gets Submit.
+ */
+export function ProblemStep({
+  runner,
+  problem,
+  speechLang,
+  readOnly = false,
+}: {
+  runner: SessionRunner;
+  /** Narrowed by the caller, so this never has to re-check for `undefined`. */
+  problem: PracticeProblemV2;
+  speechLang?: string;
+  /**
+   * The soal as answered, with nothing left to press. The mobile feed keeps a
+   * graded soal on screen above its pembahasan, so the learner can scroll back
+   * to the question. Pass the saved draft back to supported renderers as well
+   * as locking controls, so a reload retains the selected answer.
+   */
+  readOnly?: boolean;
+}) {
+  const {
+    sessionId,
+    draft,
+    isGraded,
+    isGrading,
+    isSubmitting,
+    isLast,
+    isRecording,
+    setIsRecording,
+    error,
+    pronunciationResults,
+    submitSession,
+    gradeCurrent,
+    gradeAndContinue,
+    submitAudioRecording,
+    updateDraft,
+    goToNext,
+  } = runner;
+
+  const recordingRef = useRef<{
+    blob: Blob;
+    duration: number;
+    soalId: string;
+  } | null>(null);
+
+  const soalId = problem["soal-id"];
+  const isGradedPronunciation =
+    isGraded && problem.type === "pronunciation" && !readOnly;
+
+  function continueOrFinish() {
+    if (isLast) void submitSession();
+    else goToNext();
+  }
+
+  return (
+    <>
+      <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <p className="text-base">Tipe Soal:</p>
+          <p className="font-medium">{getQuestionTypeLabel(problem.type)}</p>
+        </div>
+        <ReportButton compact prosetId={problem["proset-id"]} soalId={soalId} />
+      </div>
+
+      <div className="flex w-full flex-col gap-5">
+        <PracticeSubmittingContext.Provider value={isGrading || isSubmitting}>
+          {isGradedPronunciation ? (
+            <PronunciationReview
+              key={soalId}
+              problem={problem}
+              sessionId={sessionId}
+              accuracy={pronunciationResults[soalId]?.accuracy}
+              skillId={problem["skill-id"]}
+              speechLang={speechLang}
+              recognizedText={pronunciationResults[soalId]?.["recognized-text"]}
+              wordDetails={pronunciationResults[soalId]?.["word-details"]}
+              compactReview
+              afterScore={
+                <div className="flex w-full justify-center">
+                  <PracticeSubmitButton
+                    loading={isSubmitting}
+                    onClick={continueOrFinish}
+                    className="rounded-xl text-base"
+                  >
+                    {isLast ? "Lihat Hasil" : "Continue"}
+                  </PracticeSubmitButton>
+                </div>
+              }
+            />
+          ) : (
+            /*
+             * Only the renderer is wrapped. Its Submit is spent once the soal
+             * is answered — the feed keeps the question on screen above its
+             * pembahasan, where a dead button is just clutter — while the
+             * Continue beside `PronunciationReview` above stays outside this
+             * and survives grading.
+             */
+            <PracticeSubmitHiddenContext.Provider value={readOnly}>
+              <ProblemView
+                key={soalId}
+                problem={problem}
+                submittedAnswer={readOnly ? draft : undefined}
+                draft={draft}
+                onChange={updateDraft}
+                onSubmit={(answer, holdMs) =>
+                  void gradeAndContinue(answer, holdMs)
+                }
+                onRecordingReady={(blob, duration) => {
+                  recordingRef.current = { blob, duration, soalId };
+                }}
+                disabled={isGraded || isGrading || readOnly}
+                onRecordingChange={setIsRecording}
+                speechLang={speechLang}
+              />
+            </PracticeSubmitHiddenContext.Provider>
+          )}
+        </PracticeSubmittingContext.Provider>
+
+        {error ? <p className="text-destructive text-sm">{error}</p> : null}
+
+        {/* Legacy renderers carry their own submit button. */}
+        <div
+          className={cn(
+            "mt-1 flex w-full flex-wrap items-center justify-center gap-3",
+            readOnly && "invisible pointer-events-none",
+            (LEGACY_PROBLEM_TYPES.has(problem.type) || isGradedPronunciation) &&
+              "hidden",
+          )}
+        >
+          {isGraded && problem.type === "speaking" ? (
+            <PracticeSubmitButton
+              loading={isSubmitting}
+              disabled={isSubmitting}
+              onClick={continueOrFinish}
+              className="rounded-xl text-base"
+            >
+              {isLast ? "Lihat Hasil" : "Continue"}
+            </PracticeSubmitButton>
+          ) : isGraded || LEGACY_PROBLEM_TYPES.has(problem.type) ? null : (
+            <PracticeSubmitButton
+              loading={isGrading || isSubmitting}
+              disabled={
+                isRecording ||
+                isGrading ||
+                isSubmitting ||
+                !isAnswerReady(problem, draft)
+              }
+              onClick={() => {
+                const recording = recordingRef.current;
+                if (
+                  (problem.type === "pronunciation" ||
+                    problem.type === "speaking") &&
+                  recording?.soalId === soalId &&
+                  recording.blob === draft
+                ) {
+                  void submitAudioRecording(recording.blob, recording.duration);
+                } else if (problem.type === "pronunciation") {
+                  void gradeCurrent();
+                } else {
+                  void gradeAndContinue();
+                }
+              }}
+              className="rounded-xl text-base"
+            >
+              Submit
+            </PracticeSubmitButton>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+===== src/components/new-learning/practice/session/index.tsx =====
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { isPaywallError } from "@/lib/paywall";
+import { LearningScrollFeed, usesLearningScrollFeed } from "../mobile/feed";
+import { useTransitionRouter } from "next-view-transitions";
+import { LoadingState } from "@/components/common/state/loading";
+import { SessionView } from "@/components/new-learning/practice/session/view";
+import {
+  clearStoredSessionV2,
+  getPracticeReturnTo,
+} from "@/components/new-learning/practice/record/storage";
+import {
+  practiceResultPath,
+  practiceSessionPath,
+  requestSessionContinuation,
+  requestSessionStats,
+  storeContinuedSession,
+} from "@/components/new-learning/practice/record/routes";
+import { useStoredSession } from "@/components/new-learning/practice/record/use-stored-session";
+import type { SubmitSessionDataV2 } from "@/types/practice-v2";
+
+export function PracticeSessionPage({ sessionId }: { sessionId: string }) {
+  const router = useTransitionRouter();
+  const { stored, persist } = useStoredSession(sessionId);
+  const [error, setError] = useState<string | null>(null);
+  const [isAdvancing, setIsAdvancing] = useState(false);
+  const feedRecord = useRef<typeof stored>(null);
+  const lockFeed = useRef(false);
+
+  if (stored && usesLearningScrollFeed(stored.continuation)) {
+    lockFeed.current = true;
+    feedRecord.current ??= stored;
+  }
+
+  useEffect(() => {
+    if (stored === null) {
+      router.replace("/courses");
+      return;
+    }
+
+    if (stored?.result && !usesLearningScrollFeed(stored.continuation)) {
+      router.replace(practiceResultPath(sessionId));
+    }
+  }, [stored, sessionId, router]);
+
+  useEffect(() => {
+    const lang = stored?.speechLang?.toLowerCase();
+    if (lang !== "ja" && !lang?.startsWith("ja-")) return;
+
+    /*
+     * Kuromoji's dictionary is intentionally server-side, but its first load
+     * is noticeable if it begins only after the learner stops speaking. Warm
+     * it while the Japanese session is being read instead, so the real kanji
+     * transcript conversion is already hot by the time a speaking soal ends.
+     */
+    void fetch("/api/japanese-reading", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "日本語" }),
+    }).catch((warmupError) => {
+      console.warn(
+        "Failed to warm Japanese transcript normalizer:",
+        warmupError,
+      );
+    });
+  }, [stored?.speechLang]);
+
+  if (stored && lockFeed.current && usesLearningScrollFeed(stored.continuation)) {
+    return <LearningScrollFeed record={feedRecord.current ?? stored} />;
+  }
+
+  if (stored === undefined || stored === null || stored.result) {
+    return <LoadingState message="Memuat sesi…" />;
+  }
+
+  const record = stored;
+
+  function handleSubmitted(result: SubmitSessionDataV2) {
+    persist({ result, review: { open: false, index: 0 } });
+    router.replace(practiceResultPath(sessionId));
+  }
+
+  function handleExit() {
+    const returnTo = getPracticeReturnTo(record);
+    clearStoredSessionV2();
+    router.replace(returnTo);
+  }
+
+  async function handleAdvance() {
+    if (isAdvancing || !record.continuation) {
+      handleExit();
+      return;
+    }
+
+    setIsAdvancing(true);
+    setError(null);
+
+    try {
+      const [response, stats] = await Promise.all([
+        requestSessionContinuation(record),
+        requestSessionStats(record.subcourseId),
+      ]);
+      if ("error" in response) {
+        if (!isPaywallError(response)) setError(response.error);
+        return;
+      }
+
+      const next = storeContinuedSession(record, response.data, stats);
+      router.replace(practiceSessionPath(next.sessionId));
+    } catch (advanceError) {
+      setError(
+        advanceError instanceof Error
+          ? advanceError.message
+          : "Gagal memuat konten berikutnya",
+      );
+    } finally {
+      setIsAdvancing(false);
+    }
+  }
+
+  return (
+    <div className="flex h-svh flex-col">
+      {error ? (
+        <div
+          role="alert"
+          className="absolute inset-x-4 top-4 z-70 rounded-xl border border-destructive bg-background p-4 text-sm text-destructive shadow-md"
+        >
+          {error}
+        </div>
+      ) : null}
+      <SessionView
+        key={record.session["session-id"]}
+        session={record.session}
+        label={record.label}
+        speechLang={record.speechLang}
+        langCode={record.langCode}
+        courseName={record.courseName}
+        position={record.position}
+        onExit={handleExit}
+        onSubmitted={handleSubmitted}
+        onAdvance={record.continuation ? () => void handleAdvance() : undefined}
+        onProblemChange={(index) => persist({ index })}
+        onProgressChange={(progress) => persist(progress)}
+        restoredProgress={{
+          drafts: record.drafts,
+          gradedIds: record.gradedIds,
+          pronunciationResults: record.pronunciationResults ?? {},
+          scores: record.scores ?? {},
+          feedback: record.feedback ?? {},
+          index: record.index,
+          result: record.result,
+          review: record.review,
+        }}
+      />
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/session/note-step.tsx =====
+"use client";
+
+import { ArrowRight } from "lucide-react";
+import { PracticeSubmitButton } from "@/components/session/practice/submit-button";
+import { PracticeV2NoteView } from "@/components/new-learning/practice/note-view";
+import { noteReadingLabel } from "@/components/new-learning/practice/note-reading-time";
+import { ReportNotesButton } from "@/components/courses/[id]/notes/report-notes-button";
+import { SessionFrame } from "@/components/new-learning/practice/session/frame";
+import type { PracticeNoteV2 } from "@/types/practice-v2";
+
+/**
+ * A session that is one reading rather than a set of soals. Its only control
+ * submits: "Lanjut" when the sequential flow has something after it, "Submit
+ * sesi" when it is the end of the walk.
+ */
+export function NoteStep({
+  note,
+  isSubmitting,
+  error,
+  hasNext,
+  onSubmit,
+  onExit,
+}: {
+  note: PracticeNoteV2;
+  isSubmitting: boolean;
+  error: string | null;
+  /** There is following content, so the button continues rather than ends. */
+  hasNext: boolean;
+  onSubmit: () => void;
+  onExit: () => void;
+}) {
+  return (
+    <SessionFrame
+      current={1}
+      total={1}
+      /*
+       * The same bar as a soal — wordmark on one edge, the glass exit on the
+       * other — with nothing between them, since a reading has no progress to
+       * report. `floats` keeps it over the prose scrolling under it.
+       */
+      showsProgress={false}
+      floats
+      wide
+      onExit={onExit}
+    >
+      {/*
+       * Note HTML arrives with its own surface — heading, formula panel,
+       * dialog blocks — so wrapping it in a Card stacked a second background
+       * and shadow around it. The panel underneath is the only chrome this
+       * needs.
+       */}
+      <div className="flex flex-1 flex-col">
+        {/*
+         * No card fill. On a phone `bg-card` sat as a second box on the
+         * page wash, and the note HTML already brings its own blocks.
+         * Extra bottom padding keeps the last line clear of the sticky bar.
+         */}
+        <div className="px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] [--note-gutter:1rem]">
+          {/*
+            How long the reading takes, and the way to report it — above the
+            note's own title, the way the phone drawer already runs them. They
+            used to live in the header bar, where the reading time read as the
+            page's name and reporting had nowhere to go at all.
+          */}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm font-medium text-muted-foreground">
+              {noteReadingLabel(note.content)}
+            </p>
+            <ReportNotesButton
+              noteId={note["note-id"]}
+              noteTitle={note.title}
+              labeled
+              className="shrink-0"
+            />
+          </div>
+          <PracticeV2NoteView
+            note={note}
+            imageReport={{ noteId: note["note-id"] }}
+          />
+          {error ? (
+            <p className="text-destructive mt-4 text-sm">{error}</p>
+          ) : null}
+        </div>
+
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/40 bg-white/45 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[inset_0_1px_0_0_rgb(255_255_255/70%)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#1a1a1a]/45 dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/8%)]">
+          <div className="mx-auto flex w-full max-w-3xl justify-center">
+            <PracticeSubmitButton
+              loading={isSubmitting}
+              disabled={isSubmitting}
+              onClick={onSubmit}
+              className="h-10 w-full rounded-lg text-sm md:w-auto md:min-w-40"
+            >
+              {hasNext ? "Lanjut" : "Submit sesi"}
+              <ArrowRight aria-hidden className="size-3.5" />
+            </PracticeSubmitButton>
+          </div>
+        </div>
+      </div>
+    </SessionFrame>
+  );
+}
+
+===== src/components/new-learning/practice/types/pilgan-single.tsx =====
+"use client";
+
+import { useMemo } from "react";
+import { PilganSingle } from "@/components/session/practice/quick-practice/pilgan-single";
+import {
+  joinFeedback,
+  legacyBase,
+  noop,
+  toAnnotations,
+  useLegacyAnswer,
+  type LegacyPracticeProps,
+  type LegacyReviewProps,
+} from "@/components/new-learning/practice/types/legacy-adapter";
+import type { AnswerDraft } from "./answer";
+import type { PilganSingleProblem } from "@/types/quick-practice";
+import type { PilganSingleProblemV2 } from "@/types/practice-v2";
+
+/**
+ * How long the picked option stays on screen before the session moves on. The
+ * answer is sent the moment it is tapped and nothing waits on the response, so
+ * this is the whole pause.
+ */
+const SELECTION_HOLD_MS = 300;
+
+/** `pilgan-single` and `pilgan-single-audio`. */
+function toQuestion(problem: PilganSingleProblemV2): PilganSingleProblem {
+  return {
+    ...legacyBase(problem),
+    type: "pilgan-single",
+    "text-soal": problem["text-soal"],
+    choices: problem.choices,
+    // v1 keeps a list of accepted answers; v2 sends the one.
+    answers: [problem.answer],
+    annotations: toAnnotations(problem),
+  };
+}
+
+export function PilganSinglePractice({
+  problem,
+  onChange,
+  onSubmit,
+  submittedAnswer,
+}: LegacyPracticeProps<PilganSingleProblemV2> & { submittedAnswer?: AnswerDraft }) {
+  const { record, submit } = useLegacyAnswer(onChange, onSubmit);
+  const question = useMemo(() => toQuestion(problem), [problem]);
+
+  return (
+    <PilganSingle
+      question={question}
+      submittedAnswer={typeof submittedAnswer === "number" ? submittedAnswer : undefined}
+      // v1 reports done on its own 700ms timer; grading has already started.
+      onDone={noop}
+      onScore={noop}
+      onAnswer={(answer) => {
+        record(answer);
+        submit(SELECTION_HOLD_MS);
+      }}
+    />
+  );
+}
+
+export function PilganSingleReview({
+  problem,
+  draft,
+  skillId,
+  feedback,
+}: LegacyReviewProps<PilganSingleProblemV2>) {
+  const question = useMemo(() => toQuestion(problem), [problem]);
+
+  return (
+    <PilganSingle
+      mode="explanation"
+      onDone={noop}
+      onScore={noop}
+      skillId={skillId}
+      feedbacks={joinFeedback(feedback)}
+      question={question}
+      userAnswer={typeof draft === "number" ? draft : undefined}
+    />
+  );
+}
+
+===== src/components/new-learning/practice/types/problem-view.tsx =====
+"use client";
+
+import { useCallback, useRef } from "react";
+
+import { restorePlaybackAfterPracticeRecording } from "@/lib/practice-audio-coordination";
+import type { AnswerDraft } from "@/components/new-learning/practice/types/answer";
+import {
+  CategorizePractice,
+  CategorizeReview,
+} from "@/components/new-learning/practice/types/categorize";
+import {
+  EssayPractice,
+  EssayReview,
+} from "@/components/new-learning/practice/types/essay";
+import {
+  OrderingPractice,
+  OrderingReview,
+} from "@/components/new-learning/practice/types/ordering";
+import {
+  PairingPractice,
+  PairingReview,
+} from "@/components/new-learning/practice/types/pairing";
+import {
+  PilganMultiPractice,
+  PilganMultiReview,
+} from "@/components/new-learning/practice/types/pilgan-multi";
+import {
+  PilganSinglePractice,
+  PilganSingleReview,
+} from "@/components/new-learning/practice/types/pilgan-single";
+import {
+  PronunciationPractice,
+  PronunciationReview,
+} from "@/components/new-learning/practice/types/pronunciation";
+import {
+  QnaPractice,
+  QnaReview,
+} from "@/components/new-learning/practice/types/qna";
+import {
+  SequencingPractice,
+  SequencingReview,
+} from "@/components/new-learning/practice/types/sequencing";
+import {
+  SpeakingPractice,
+  SpeakingReview,
+} from "@/components/new-learning/practice/types/speaking";
+import { SpeakingAlgoPractice } from "@/components/new-learning/practice/types/speaking-algo";
+import type { WordDetail } from "@/types/speaking-practice";
+import type { PracticeProblemV2 } from "@/types/practice-v2";
+
+interface ProblemViewProps {
+  problem: PracticeProblemV2;
+  /** Persisted answer for a completed question retained in the mobile feed. */
+  submittedAnswer?: AnswerDraft;
+  onChange: (draft: AnswerDraft) => void;
+  /** Fired by the v1 components' own Submit button. */
+  onSubmit?: (answer: AnswerDraft, holdMs?: number) => void;
+  /** Report a prepared audio answer without submitting it. */
+  onRecordingReady?: (blob: Blob, duration: number) => void;
+  disabled?: boolean;
+  /**
+   * Reports whether a recorder on this problem is live, so the session can
+   * hold Submit back until the learner has stopped.
+   */
+  onRecordingChange?: (recording: boolean) => void;
+  /** BCP 47 tag of the course being practised, for `speaking-algo`. */
+  speechLang?: string;
+  /**
+   * The answer saved for this soal, graded or not. Renderers that can start
+   * from one take it, so a reload mid-soal does not throw the work away.
+   */
+  draft?: AnswerDraft;
+}
+
+/** Answering one problem, with the renderer in `types/` for its type. */
+export function ProblemView({
+  problem,
+  submittedAnswer,
+  draft,
+  onChange,
+  onSubmit,
+  onRecordingReady,
+  disabled,
+  onRecordingChange,
+  speechLang,
+}: ProblemViewProps) {
+  const handlers = { onChange, onSubmit };
+
+  // Only a recorder that was live on this problem hands the session back:
+  // every problem reports `false` on mount, including while another records.
+  const wasRecordingRef = useRef(false);
+  const recordingChangeRef = useRef(onRecordingChange);
+  recordingChangeRef.current = onRecordingChange;
+  const handleRecordingChange = useCallback((recording: boolean) => {
+    if (wasRecordingRef.current && !recording) {
+      restorePlaybackAfterPracticeRecording();
+    }
+    wasRecordingRef.current = recording;
+    recordingChangeRef.current?.(recording);
+  }, []);
+
+  switch (problem.type) {
+    case "pilgan-single":
+    case "pilgan-single-audio":
+      return <PilganSinglePractice problem={problem} submittedAnswer={submittedAnswer} {...handlers} />;
+
+    case "pilgan-multi":
+    case "pilgan-multi-audio":
+      return <PilganMultiPractice problem={problem} {...handlers} />;
+
+    case "sequencing":
+    case "sequencing-math":
+      return <SequencingPractice problem={problem} {...handlers} />;
+
+    case "ordering":
+    case "ordering-math":
+      return <OrderingPractice problem={problem} {...handlers} />;
+
+    case "pairing":
+      return <PairingPractice problem={problem} draft={draft} {...handlers} />;
+
+    case "categorize":
+      return <CategorizePractice problem={problem} {...handlers} />;
+
+    case "qna":
+    case "qna-audio":
+    case "qna-algo":
+    case "qna-listening-algo":
+      return <QnaPractice problem={problem} {...handlers} />;
+
+    case "essay":
+    case "essay-audio":
+      return <EssayPractice problem={problem} {...handlers} />;
+
+    case "speaking-algo":
+      return (
+        <SpeakingAlgoPractice
+          problem={problem}
+          onChange={onChange}
+          onRecordingChange={handleRecordingChange}
+          disabled={disabled}
+          speechLang={speechLang}
+        />
+      );
+
+    case "speaking":
+      return (
+        <SpeakingPractice
+          problem={problem}
+          onChange={onChange}
+          onRecordingReady={onRecordingReady}
+          onRecordingChange={handleRecordingChange}
+          disabled={disabled}
+        />
+      );
+
+    case "pronunciation":
+      return (
+        <PronunciationPractice
+          problem={problem}
+          onChange={onChange}
+          onRecordingReady={onRecordingReady}
+          onRecordingChange={handleRecordingChange}
+          disabled={disabled}
+        />
+      );
+
+    default:
+      // A type this build does not know yet: show the payload, not nothing.
+      return (
+        <pre className="bg-muted overflow-auto rounded-lg p-4 text-xs">
+          {JSON.stringify(problem, null, 2)}
+        </pre>
+      );
+  }
+}
+
+/**
+ * Reviewing one graded problem with the v1 review screen for its type. `null`
+ * for the types no v1 review screen covers (`speaking-algo`), so the caller can
+ * fall back to its own rendering.
+ */
+export function ProblemExplanation({
+  problem,
+  draft,
+  sessionId,
+  accuracy,
+  skillId,
+  feedback,
+  speechLang,
+  recognizedText,
+  wordDetails,
+}: {
+  problem: PracticeProblemV2;
+  draft: AnswerDraft;
+  /** The v1 speaking screens read the recording back by session and soal. */
+  sessionId?: string;
+  /** Per-soal accuracy, which v1 shows as the pronunciation score. */
+  accuracy?: number;
+  skillId?: string;
+  /** Per-soal grader notes, as `POST /submit-session` returns them. */
+  feedback?: string[];
+  /** BCP 47 tag for the word-by-word playback on the pronunciation review. */
+  speechLang?: string;
+  /** Transcript returned by the practice-v2 pronunciation grader. */
+  recognizedText?: string;
+  /** Per-word accuracy from `soals-stats`, for the pronunciation review. */
+  wordDetails?: WordDetail[];
+}) {
+  const review = { draft, skillId, feedback };
+
+  switch (problem.type) {
+    case "pilgan-single":
+    case "pilgan-single-audio":
+      return <PilganSingleReview problem={problem} {...review} />;
+
+    case "pilgan-multi":
+    case "pilgan-multi-audio":
+      return <PilganMultiReview problem={problem} {...review} />;
+
+    case "sequencing":
+    case "sequencing-math":
+      return <SequencingReview problem={problem} {...review} />;
+
+    case "ordering":
+    case "ordering-math":
+      return <OrderingReview problem={problem} {...review} />;
+
+    case "pairing":
+      return <PairingReview problem={problem} {...review} />;
+
+    case "categorize":
+      return <CategorizeReview problem={problem} {...review} />;
+
+    case "qna":
+    case "qna-audio":
+    case "qna-algo":
+    case "qna-listening-algo":
+      return <QnaReview problem={problem} {...review} />;
+
+    case "essay":
+    case "essay-audio":
+      return <EssayReview problem={problem} {...review} />;
+
+    case "speaking":
+      return (
+        <SpeakingReview
+          problem={problem}
+          sessionId={sessionId}
+          skillId={skillId}
+          feedback={feedback}
+          accuracy={accuracy}
+        />
+      );
+
+    case "pronunciation":
+      return (
+        <PronunciationReview
+          problem={problem}
+          sessionId={sessionId}
+          accuracy={accuracy}
+          skillId={skillId}
+          feedback={feedback}
+          speechLang={speechLang}
+          recognizedText={recognizedText}
+          wordDetails={wordDetails}
+        />
+      );
+
+    default:
+      return null;
+  }
+}
+
+===== src/components/new-learning/practice/types/labels.ts =====
+/**
+ * The "Tipe Soal" label, in the v1 explanation page's wording. v2 splits some
+ * of v1's types by medium (`-audio`, `-algo`, `-math`), which the learner does
+ * not need to see — those collapse onto the same label.
+ *
+ * Sits beside `LEGACY_PROBLEM_TYPES` rather than in `explanation/`: the
+ * session screen names the type too, and it had to reach across into the
+ * review folder for it.
+ */
+const QUESTION_TYPE_LABELS: Record<string, string> = {
+  "pilgan-single": "Single Choice",
+  "pilgan-single-audio": "Single Choice",
+  "pilgan-multi": "Multiple Choice",
+  "pilgan-multi-audio": "Multiple Choice",
+  sequencing: "Sequencing",
+  "sequencing-math": "Sequencing",
+  ordering: "Ordering",
+  "ordering-math": "Ordering",
+  pairing: "Pairing",
+  categorize: "Categorize",
+  qna: "Question & Answer",
+  "qna-audio": "Question & Answer",
+  "qna-algo": "Question & Answer",
+  "qna-listening-algo": "Question & Answer",
+  essay: "Essay",
+  "essay-audio": "Essay",
+  speaking: "Speaking",
+  "speaking-algo": "Speaking",
+  pronunciation: "Pronunciation",
+};
+
+export function getQuestionTypeLabel(type: string): string {
+  return QUESTION_TYPE_LABELS[type] ?? type.toUpperCase();
+}
+
+===== src/components/new-learning/practice/result/view.tsx =====
+"use client";
+
+import { useEffect } from "react";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
+import { SessionUserAvatar } from "@/components/new-learning/practice/session/user-avatar";
+import { AnimatedPracticeResultGraphic } from "@/components/new-learning/practice/result/level-graphic";
+import CountUp from "@/components/ui/nunber-up";
+import { CompactXPBar } from "@/components/ui/result/xp-bar";
+import { ResultStatCards } from "@/components/new-learning/practice/result/stat-cards";
+import { LESSON_PASS_SCORE } from "@/components/new-learning/course/content/style";
+import { playLevelTring } from "@/lib/progress-sfx";
+import { cn } from "@/lib/utils";
+import type { SubmitSessionDataV2 } from "@/types/practice-v2";
+
+/** Matches Calvin result timing roughly (`docs/progress-sfx.md`). */
+const RESULT_ANIMATION_DURATION = 1.2;
+const RESULT_ANIMATION_DELAY_MS = 420;
+
+interface PracticeV2SessionResultProps {
+  result: SubmitSessionDataV2;
+  onBack: () => void;
+  onContinue: () => void;
+  continueLabel?: string;
+  /** Held while the next session is still being drawn. */
+  continueDisabled?: boolean;
+  /**
+   * The wordmark and avatar above the column.
+   *
+   * Off inside the mobile feed, which carries one header for the whole run: the
+   * result is a panel there, not a page, and page chrome under a header that
+   * already says the same thing is just the brand twice.
+   */
+  showsChrome?: boolean;
+  title?: string;
+  position?: string[];
+  /**
+   * Say whether this session cleared the pass mark.
+   *
+   * Only the sequential walk has one — see `isSequentialWalk`. On a Fast Track
+   * or lesson-practice draw the level progress is just a number, and calling
+   * 85 a pass there would invent a bar the syllabus never held them to.
+   */
+  showsVerdict?: boolean;
+  /**
+   * The learner is looking at this result.
+   *
+   * Inside the mobile feed the result panel is built as soon as the last soal
+   * is graded — several screens above where the learner still is. Everything
+   * that moves or sounds waits for this rather than for mount, so the run-up
+   * of the track, the counters and the level tring happen on arrival instead
+   * of playing out to an empty screen. The standalone route is the result, so
+   * there mount and arrival are the same thing and it stays true.
+   */
+  started?: boolean;
+  /** Opens `/practice/[id]/explanation`. */
+  onReview: () => void;
+}
+
+export function PracticeV2SessionResult({
+  result,
+  onBack,
+  onContinue,
+  continueLabel = "Continue",
+  continueDisabled = false,
+  showsChrome = true,
+  title = "Practice completed!",
+  position,
+  showsVerdict = false,
+  started = true,
+  onReview,
+}: PracticeV2SessionResultProps) {
+  const xp = Math.round(result["delta-progress"] ?? 0);
+  // One decimal when it matters (99.5); whole numbers stay whole (100, not 100.0).
+  const accuracy = Math.round((result["session-accuracy"] ?? 0) * 10) / 10;
+  const level = result.level ?? 0;
+  const oldLevel = result["old-level"] ?? level;
+  const progress = Math.round(Math.max(0, Math.min(result.progress ?? 0, 100)));
+  const oldProgress = Math.round(
+    Math.max(0, Math.min(result["old-progress"] ?? 0, 100)),
+  );
+  const barFrom = level > oldLevel ? 0 : oldProgress;
+  const leveledUp = level > oldLevel;
+  const passed = accuracy >= LESSON_PASS_SCORE;
+
+  useEffect(() => {
+    if (!started || !leveledUp) return;
+    const timeoutId = window.setTimeout(
+      () => playLevelTring(),
+      RESULT_ANIMATION_DELAY_MS + RESULT_ANIMATION_DURATION * 1000,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [started, leveledUp]);
+
+  return (
+    <div
+      className={cn(
+        /*
+         * `grow shrink-0`, not `flex-1`: the column starts from its own
+         * content, fills whatever is left when there is room, and keeps its
+         * full height when there is not — so a result taller than the screen
+         * is scrolled rather than squeezed out of its bottom padding.
+         *
+         * No `practice-page` of its own: the route's layout already paints
+         * that wash across the whole page, and a second copy here was drawn
+         * again inside the frame's `max-w-3xl` column — a darker panel with
+         * visible edges standing in the middle of the page's own gradient.
+         */
+        "flex shrink-0 grow flex-col overflow-x-hidden px-6 pt-5 pb-10 sm:px-8",
+        /*
+         * Only the standalone screen asks for a height of its own. In the feed
+         * the panel is the height, and a percentage `min-height` against it
+         * resolved to zero anyway — it left the column at its content height
+         * with a dead strip under it.
+         */
+        showsChrome && "min-h-svh",
+      )}
+    >
+      {/*
+       * In the flow, not absolutely placed. Absolute chrome only clears the
+       * content while there is room to spare above it, and on a short phone
+       * there is none — the wordmark landed on top of the title. A row the
+       * column is laid out after cannot be reached by it at any height.
+       */}
+      {showsChrome ? (
+        <div className="flex w-full shrink-0 items-center justify-between">
+          <BrandWordmark className="h-8" priority />
+          <SessionUserAvatar className="size-9" />
+        </div>
+      ) : null}
+      {/*
+       * `pt-8` is the gap to the header, held whether the column is centred in
+       * the leftover space or taller than it — and dropped with the header,
+       * since without one it is just the column sitting low in its panel.
+       */}
+      <div
+        className={cn(
+          "mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-6 sm:gap-8",
+          showsChrome && "pt-8",
+        )}
+      >
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <h1 className="text-xl font-bold text-balance sm:text-2xl">
+            {title}
+          </h1>
+          {position?.length ? (
+            <p className="text-base text-muted-foreground sm:text-lg">
+              {position.join(" • ").replace(/\s+total\b/gi, "")}
+            </p>
+          ) : null}
+          {/*
+            The verdict sits with the title. It reads the session accuracy
+            (min. 85), not the level-progress bar.
+          */}
+          {showsVerdict ? <PassVerdict passed={passed} /> : null}
+        </div>
+
+        <AnimatedPracticeResultGraphic level={level} started={started} />
+
+        <div className="flex w-full flex-col gap-2">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-medium">Progress in level</span>
+            <span className="tabular-nums text-muted-foreground">
+              <CountUp
+                from={barFrom}
+                to={progress}
+                startWhen={started}
+                delay={RESULT_ANIMATION_DELAY_MS / 1000}
+                duration={RESULT_ANIMATION_DURATION}
+              />{" "}
+              / 100
+            </span>
+          </div>
+          <CompactXPBar
+            progress={progress}
+            from={barFrom}
+            fill="mastery"
+            size="sm"
+            segments={10}
+            animateFromZero
+            start={started}
+            delayMs={RESULT_ANIMATION_DELAY_MS}
+            duration={RESULT_ANIMATION_DURATION}
+          />
+        </div>
+
+        {started && leveledUp ? (
+          <span className="sr-only" aria-live="polite">
+            Level up to {level}
+          </span>
+        ) : null}
+
+        <ResultStatCards xp={xp} accuracy={accuracy} started={started} />
+
+        <div className="flex w-full flex-col gap-4">
+          <div className="grid w-full grid-cols-2 gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onBack}
+              className="h-12 rounded-full text-base font-bold"
+            >
+              Kembali
+            </Button>
+            <Button
+              onClick={onContinue}
+              disabled={continueDisabled}
+              className="h-12 rounded-full text-base font-bold"
+            >
+              {continueLabel}
+            </Button>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onReview}
+            className="h-11 w-full rounded-full text-base font-semibold text-foreground underline underline-offset-4 hover:bg-transparent hover:text-foreground"
+          >
+            Cek Pembahasan
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Lulus / belum lulus for one sequential session.
+ *
+ * The failing half names the level-progress bar instead of staying silent:
+ * without it a 60 looks like any other fill, and the learner has no way to
+ * know what the syllabus is waiting for before it calls the lesson passed.
+ */
+function PassVerdict({ passed }: { passed: boolean }) {
+  return (
+    <span
+      className={cn(
+        "mt-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold",
+        // The syllabus's own done-green, so a passed session and a passed
+        // lesson token are the same colour.
+        passed
+          ? "border-emerald-500/30 bg-emerald-100 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300"
+          : "border-border bg-muted/60 text-muted-foreground",
+      )}
+    >
+      {passed ? (
+        <>
+          <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />
+          Lulus
+        </>
+      ) : (
+        "Belum lulus"
+      )}
+    </span>
+  );
+}
+
+===== src/components/new-learning/practice/result/stat-cards.tsx =====
+"use client";
+
+import type { ReactNode } from "react";
+import CountUp from "@/components/ui/nunber-up";
+import { useIsDefaultZenleapBranding } from "@/lib/theme/use-resolved-brand-theme";
+import { cn } from "@/lib/utils";
+
+const RESULT_COUNT_DURATION = 1.2;
+
+function XpSparkIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      className="size-4 shrink-0 text-brand sm:size-5"
+      aria-hidden="true"
+    >
+      <path
+        d="M10.5714 2.85742L13.4267 10.5736L21.1429 13.4289L13.4267 16.2841L10.5714 24.0003L7.71618 16.2841L0 13.4289L7.71618 10.5736L10.5714 2.85742Z"
+        fill="currentColor"
+      />
+      <path
+        d="M19.1423 0L20.4542 3.54527L23.9994 4.85714L20.4542 6.16901L19.1423 9.71429L17.8304 6.16901L14.2852 4.85714L17.8304 3.54527L19.1423 0Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function ResultStatCard({
+  wash,
+  label,
+  children,
+}: {
+  wash: "brand" | "primary";
+  label: string;
+  children: ReactNode;
+}) {
+  const isZenleap = useIsDefaultZenleapBranding();
+
+  return (
+    <div
+      className={cn(
+        "min-w-0 flex-1 rounded-xl",
+        !isZenleap &&
+          (wash === "brand"
+            ? "shadow-[0_2px_0_0_color-mix(in_srgb,var(--brand)_55%,#c9a012)] dark:shadow-none"
+            : "shadow-[0_2px_0_0_var(--primary-shadow)] dark:shadow-none"),
+      )}
+    >
+      <div
+        className={cn(
+          "relative flex h-24 flex-col items-center justify-between overflow-hidden rounded-xl border px-3 py-2.5 sm:h-28 sm:py-3 md:h-32 md:px-4",
+          isZenleap
+            ? cn(
+                "bg-white dark:bg-background",
+                wash === "brand" ? "border-brand/25" : "border-primary/25",
+              )
+            : wash === "brand"
+              ? "border-brand/80 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--brand)_28%,white)_0%,color-mix(in_srgb,var(--brand)_62%,white)_100%)] dark:border-brand/25 dark:bg-none dark:bg-background"
+              : "border-primary/50 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--primary)_14%,white)_0%,color-mix(in_srgb,var(--primary)_32%,white)_100%)] dark:border-primary/25 dark:bg-none dark:bg-background",
+        )}
+      >
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-linear-to-b from-white/40 to-transparent dark:hidden",
+            isZenleap && "hidden",
+          )}
+        />
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0",
+            !isZenleap && "hidden dark:block",
+            wash === "brand"
+              ? "bg-[linear-gradient(to_top,color-mix(in_srgb,var(--brand)_28%,transparent)_0%,transparent_65%)]"
+              : "bg-[linear-gradient(to_top,color-mix(in_srgb,var(--primary-gradient-from)_28%,transparent)_0%,transparent_65%)]",
+          )}
+        />
+        <div className="relative flex w-full flex-1 items-center justify-center">
+          <div className="flex items-center gap-1.5 leading-none">{children}</div>
+        </div>
+        <span
+          className={cn(
+            "relative text-sm font-medium whitespace-nowrap",
+            isZenleap
+              ? "text-muted-foreground"
+              : "text-neutral-800 dark:text-muted-foreground",
+          )}
+        >
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function ResultStatCards({
+  xp,
+  accuracy,
+  started = true,
+}: {
+  xp: number;
+  accuracy: number;
+  /** Hold both counters at zero until the learner is looking at the result. */
+  started?: boolean;
+}) {
+  return (
+    <div className="flex w-full items-stretch gap-3">
+      <ResultStatCard wash="brand" label="Total XP">
+        <CountUp
+          to={xp}
+          startWhen={started}
+          duration={RESULT_COUNT_DURATION}
+          className="text-2xl font-bold leading-none sm:text-3xl md:text-4xl"
+        />
+        <XpSparkIcon />
+      </ResultStatCard>
+      <ResultStatCard wash="primary" label="Accuracy">
+        <CountUp
+          to={accuracy}
+          startWhen={started}
+          duration={RESULT_COUNT_DURATION}
+          className="text-2xl font-bold leading-none sm:text-3xl md:text-4xl"
+        />
+      </ResultStatCard>
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/result/level-graphic.tsx =====
+"use client";
+
+import Image from "next/image";
+import { motion, useReducedMotion } from "motion/react";
+import CountUp from "@/components/ui/nunber-up";
+
+const LEVEL_COUNT_DURATION = 1.2;
+
+export function AnimatedPracticeResultGraphic({
+  level,
+  started = true,
+}: {
+  level: number;
+  /** Hold the entrance and the counter until the result is on screen. */
+  started?: boolean;
+}) {
+  const reducedMotion = useReducedMotion();
+
+  return (
+    <div className="relative w-full overflow-hidden">
+      <div className="aspect-[1040/520] w-full" aria-hidden />
+      <Image
+        src="/images/result/l2.svg"
+        alt=""
+        width={1040}
+        height={520}
+        priority
+        className="pointer-events-none absolute top-1/2 left-1/2 h-auto w-[175%] max-w-none -translate-x-1/2 -translate-y-1/2"
+      />
+      <motion.div
+        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1"
+        initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+        animate={started ? { opacity: 1, y: 0 } : undefined}
+        transition={{
+          duration: 0.35,
+          delay: 0.05,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+      >
+        <span className="text-base font-medium text-muted-foreground sm:text-lg">
+          Level
+        </span>
+        <CountUp
+          to={level}
+          startWhen={started}
+          duration={LEVEL_COUNT_DURATION}
+          className="text-7xl font-bold tabular-nums leading-none sm:text-8xl"
+        />
+      </motion.div>
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/result/index.tsx =====
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { isPaywallError } from "@/lib/paywall";
+import { LearningScrollFeed, usesLearningScrollFeed } from "../mobile/feed";
+import { useTransitionRouter } from "next-view-transitions";
+import { LoadingState } from "@/components/common/state/loading";
+import { PracticeV2SessionResult } from "@/components/new-learning/practice/result/view";
+import {
+  clearStoredSessionV2,
+  getPracticeReturnTo,
+  isSequentialWalk,
+  type SessionContinuationV2,
+  type StoredSessionV2,
+} from "@/components/new-learning/practice/record/storage";
+import {
+  practiceExplanationPath,
+  practiceSessionPath,
+  requestSessionContinuation,
+  requestSessionStats,
+  storeContinuedSession,
+} from "@/components/new-learning/practice/record/routes";
+import { useStoredSession } from "@/components/new-learning/practice/record/use-stored-session";
+
+function getResultTitle(continuation: SessionContinuationV2 | null) {
+  if (continuation === "adaptive" || continuation === "adaptive-speaking") {
+    return "Fast Track completed!";
+  }
+
+  if (
+    typeof continuation === "object" &&
+    continuation?.kind === "lesson-speaking"
+  ) {
+    return "Speaking Practice completed!";
+  }
+
+  if (continuation === "lesson" || continuation === "subcourse") {
+    return "Lesson completed!";
+  }
+
+  return "Practice completed!";
+}
+
+export function PracticeResultPage({ sessionId }: { sessionId: string }) {
+  const router = useTransitionRouter();
+  const { stored, persist } = useStoredSession(sessionId);
+  const [error, setError] = useState<string | null>(null);
+  const [isAdvancing, setIsAdvancing] = useState(false);
+  const feedRecord = useRef<StoredSessionV2 | null>(null);
+  const lockFeed = useRef(false);
+
+  if (stored && usesLearningScrollFeed(stored.continuation)) {
+    lockFeed.current = true;
+    feedRecord.current ??= stored;
+  }
+
+  useEffect(() => {
+    if (stored === null) {
+      router.replace("/courses");
+      return;
+    }
+
+    if (stored && !stored.result) {
+      router.replace(practiceSessionPath(sessionId));
+    }
+  }, [stored, sessionId, router]);
+
+  if (stored === undefined || stored === null || !stored.result) {
+    return <LoadingState message="Memuat hasil…" />;
+  }
+
+  if (
+    stored &&
+    lockFeed.current &&
+    usesLearningScrollFeed(stored.continuation)
+  ) {
+    return <LearningScrollFeed record={feedRecord.current ?? stored} />;
+  }
+
+  const record = stored;
+  const result = stored.result;
+
+  function handleBack() {
+    const returnTo = getPracticeReturnTo(record);
+    clearStoredSessionV2();
+    router.replace(returnTo);
+  }
+
+  function handleReview() {
+    persist({ review: { open: true, index: 0 } });
+    router.push(practiceExplanationPath(sessionId));
+  }
+
+  function restartSession() {
+    persist({
+      drafts: {},
+      gradedIds: [],
+      pronunciationResults: {},
+      index: 0,
+      result: null,
+      review: { open: false, index: 0 },
+    });
+    router.replace(practiceSessionPath(sessionId));
+  }
+
+  async function handleContinue() {
+    if (isAdvancing) return;
+
+    if (!record.continuation) {
+      restartSession();
+      return;
+    }
+
+    setIsAdvancing(true);
+    setError(null);
+
+    try {
+      const [response, stats] = await Promise.all([
+        requestSessionContinuation(record),
+        requestSessionStats(record.subcourseId),
+      ]);
+      if ("error" in response) {
+        if (!isPaywallError(response)) setError(response.error);
+        return;
+      }
+
+      const next = storeContinuedSession(record, response.data, stats);
+      router.replace(practiceSessionPath(next.sessionId));
+    } catch (advanceError) {
+      setError(
+        advanceError instanceof Error
+          ? advanceError.message
+          : "Gagal memuat konten berikutnya",
+      );
+    } finally {
+      setIsAdvancing(false);
+    }
+  }
+
+  return (
+    /*
+     * `min-h-svh`, never a fixed `h-svh`: on a short phone the result column is
+     * taller than the viewport, and a fixed height would centre it against a
+     * box it does not fit — the top of the card slides under the wordmark and
+     * out of reach. Growing past the viewport lets the route layout scroll it.
+     */
+    <div className="practice-page flex min-h-svh flex-1 flex-col">
+      {error ? (
+        <div
+          role="alert"
+          className="absolute inset-x-4 top-4 z-70 rounded-xl border border-destructive bg-background p-4 text-sm text-destructive shadow-md"
+        >
+          {error}
+        </div>
+      ) : null}
+      <PracticeV2SessionResult
+        result={result}
+        title={getResultTitle(record.continuation)}
+        position={record.position}
+        showsVerdict={isSequentialWalk(record.continuation)}
+        onBack={handleBack}
+        onContinue={() => void handleContinue()}
+        onReview={handleReview}
+        continueLabel={isAdvancing ? "Memuat…" : "Continue"}
+      />
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/note-view.tsx =====
+"use client";
+
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { notesCSS } from "@/components/courses/[id]/notes/content-styles";
+import { prepareSectionHtml } from "@/components/courses/[id]/notes/prepare-section-html";
+import { NoteImageReportButtons } from "@/components/courses/[id]/notes/report-image-button";
+import { useNotesContent } from "@/components/courses/[id]/notes/use-notes-content";
+import { HtmlWithMath } from "@/components/ui/html-with-math";
+import { hideBrokenImages } from "@/lib/notes-image";
+import { cn } from "@/lib/utils";
+import type { PracticeNoteV2 } from "@/types/practice-v2";
+
+const IMAGE_SRC_PATTERN = /<img\b[^>]*\bsrc=["']([^"']+)["']/gi;
+
+function preloadNoteImages(html: string) {
+  for (const match of html.matchAll(IMAGE_SRC_PATTERN)) {
+    const src = match[1];
+    if (!src) continue;
+    const image = new Image();
+    image.src = src;
+  }
+}
+
+/**
+ * Note content rendered the way v1 notes are (see `Recap` and the course notes
+ * panel): `notesCSS` for the document typography, and `useNotesContent` to turn
+ * each `[data-ann-id]` span into a dashed pill that plays its clip on click.
+ *
+ * `TextWithAnnotations` — right for practice problems — swaps those spans for a
+ * full player with a badge and a waveform, which cuts a note's prose in half
+ * wherever an annotated phrase sits mid-sentence.
+ */
+export function PracticeV2NoteView({
+  note,
+  imageReport,
+}: {
+  note: PracticeNoteV2;
+  /** Adds a report button on each image; `note-id` here is the real note id. */
+  imageReport?: { noteId: string; sectionIdx?: number; nested?: boolean };
+}) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const preparedContent = useMemo(
+    () => prepareSectionHtml(note.content).bodyHtml,
+    [note.content],
+  );
+
+  useLayoutEffect(() => {
+    preloadNoteImages(preparedContent);
+    contentRef.current?.querySelectorAll("img").forEach((image) => {
+      image.loading = "eager";
+      image.decoding = "async";
+    });
+    hideBrokenImages(contentRef.current);
+  }, [preparedContent]);
+
+  useNotesContent(note.annotations, contentRef);
+
+  return (
+    <div ref={contentRef} className={cn(notesCSS, "notes-bleed-images")}>
+      <HtmlWithMath html={preparedContent} />
+      {imageReport ? (
+        <NoteImageReportButtons
+          containerRef={contentRef}
+          noteId={imageReport.noteId}
+          sectionIdx={imageReport.sectionIdx}
+          nested={imageReport.nested}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/explanation/view.tsx =====
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { ArrowShrink02FreeIcons } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { BrandWordmark } from "@/components/common/brand-wordmark";
+import { Button } from "@/components/ui/button";
+import { ReportButton } from "@/components/session/shared/report";
+import { LEGACY_EXPLANATION_TYPES } from "@/components/new-learning/practice/types/problem-types";
+import { ProblemExplanation } from "@/components/new-learning/practice/types/problem-view";
+import { getQuestionTypeLabel } from "@/components/new-learning/practice/types/labels";
+import { ReviewNav } from "@/components/new-learning/practice/explanation/nav";
+import { TextExplanation } from "@/components/new-learning/practice/explanation/text";
+import { getAnswerKey } from "@/components/new-learning/practice/explanation/answer-key";
+import {
+  getAnnotations,
+  getExplanationText,
+  getPromptText,
+} from "@/components/new-learning/practice/explanation/problem-text";
+import type { AnswerDraft } from "@/components/new-learning/practice/types/answer";
+import {
+  readSoalFeedback,
+  type PracticeProblemV2,
+  type SoalStatsV2,
+} from "@/types/practice-v2";
+
+interface PracticeV2ExplanationViewProps {
+  problems: PracticeProblemV2[];
+  drafts: Record<string, AnswerDraft>;
+  soalsStats: SoalStatsV2[];
+  onBack: () => void;
+  /**
+   * The session's own skill. Only a fallback now: the recap follows the soal,
+   * since a session drawn across skills has no single one.
+   */
+  skillId?: string;
+  /** Whether the recap note belongs on this session's review at all. */
+  showsRecap?: boolean;
+  /** Lets the v1 speaking review screens read the recording back. */
+  sessionId?: string;
+  /** Soal to open on, restored from a previous page load. */
+  initialIndex?: number;
+  /** Reports the soal being read so it can be persisted. */
+  onIndexChange?: (index: number) => void;
+  /** BCP 47 tag for the word-by-word playback on the pronunciation review. */
+  speechLang?: string;
+}
+
+/**
+ * Review for a finished v2 session. Chrome matches the practice/result
+ * screens: the same page wash, a quiet header, and theme-gradient pills
+ * instead of v1's red bar. The body is still the v1 explanation for types
+ * it already covers.
+ */
+export function PracticeV2ExplanationView({
+  problems,
+  drafts,
+  soalsStats,
+  onBack,
+  skillId,
+  showsRecap = true,
+  sessionId,
+  initialIndex,
+  onIndexChange,
+  speechLang,
+}: PracticeV2ExplanationViewProps) {
+  const [index, setIndex] = useState(initialIndex ?? 0);
+
+  useEffect(() => {
+    onIndexChange?.(index);
+    // The callback is recreated every render by the caller; the index is what
+    // this reports on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
+  const statById = useMemo(
+    () => new Map(soalsStats.map((stat) => [stat["soal-id"], stat])),
+    [soalsStats],
+  );
+
+  const problem = problems[index];
+
+  if (!problem) {
+    return (
+      <div className="practice-page flex h-full min-h-svh flex-col items-center justify-center gap-4 px-6">
+        <p className="text-sm text-muted-foreground">
+          Tidak ada soal untuk dibahas.
+        </p>
+        <Button variant="outline" onClick={onBack}>
+          Kembali ke hasil
+        </Button>
+      </div>
+    );
+  }
+
+  const soalId = problem["soal-id"];
+  const stat = statById.get(soalId);
+  const draft = drafts[soalId] ?? null;
+  const answerKey = getAnswerKey(problem, draft);
+  const explanation = getExplanationText(problem);
+  const prompt = getPromptText(problem);
+  /*
+   * The v1 review screen already draws the prompt, the answer key, the
+   * explanation and the grader's notes, so for the types it covers this view
+   * contributes only the chrome around it — anything drawn here as well would
+   * appear twice.
+   */
+  const usesLegacyReview = LEGACY_EXPLANATION_TYPES.has(problem.type);
+  /*
+   * The recap follows the soal, not the session: adaptive and lesson practice
+   * draw across skills, so each soal carries its own. `skillId` is the
+   * session's, kept for payloads issued before the per-soal field existed.
+   * Left undefined, the review screens fetch no note and render no recap.
+   */
+  const recapSkillId = showsRecap
+    ? (problem["skill-id"] ?? skillId)
+    : undefined;
+
+  return (
+    <div className="practice-page flex h-full min-h-svh flex-col overflow-hidden">
+      <header className="relative w-full shrink-0 border-b border-border py-1.5 dark:border-white/12 md:py-2">
+        <BrandWordmark
+          className="absolute top-1/2 left-6 hidden h-8 -translate-y-1/2 md:block"
+          priority
+        />
+
+        <div className="flex h-7 w-full items-center justify-between gap-3 px-3 md:hidden">
+          <BrandWordmark className="h-4 shrink-0 [&_img]:h-4 [&_img]:w-auto [&_svg]:h-4 [&_svg]:w-auto" priority />
+          <p className="shrink-0 text-xs font-bold tabular-nums text-muted-foreground">
+            {index + 1}/{problems.length}
+          </p>
+        </div>
+
+        <div className="mx-auto hidden w-full max-w-4xl items-center justify-between px-4 md:flex">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onBack}
+              aria-label="Back"
+              className="h-9 shrink-0 px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Back</span>
+            </Button>
+            <h1 className="text-lg font-bold ml-2.5">Pembahasan</h1>
+          </div>
+          <p className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+            {index + 1}/{problems.length}
+          </p>
+        </div>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-5 px-4 pt-5 pb-8 md:max-w-4xl md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
+          <aside className="sticky top-5 hidden self-start md:block">
+            <ReviewNav
+              problems={problems}
+              statById={statById}
+              current={index}
+              onNavigate={setIndex}
+              orientation="vertical"
+            />
+          </aside>
+
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="flex w-full items-start justify-between">
+              <div className="flex flex-col">
+                <p className="text-sm text-muted-foreground">Tipe Soal</p>
+                <p className="font-medium">
+                  {getQuestionTypeLabel(problem.type)}
+                </p>
+              </div>
+              <ReportButton
+                compact
+                prosetId={problem["proset-id"]}
+                soalId={soalId}
+              />
+            </div>
+
+            {usesLegacyReview ? (
+              <ProblemExplanation
+                key={soalId}
+                problem={problem}
+                draft={draft}
+                sessionId={sessionId}
+                accuracy={stat?.accuracy}
+                skillId={recapSkillId}
+                feedback={readSoalFeedback(stat)}
+                speechLang={speechLang}
+                recognizedText={stat?.["recognized-text"]}
+                wordDetails={stat?.["word-details"]}
+              />
+            ) : answerKey.kind === "text" ? (
+              <TextExplanation
+                key={soalId}
+                prompt={prompt}
+                annotations={getAnnotations(problem)}
+                rows={answerKey.rows}
+                explanation={explanation}
+                feedback={readSoalFeedback(stat)}
+                accuracy={stat?.accuracy}
+                skillId={recapSkillId}
+              />
+            ) : (
+              <p className="w-full text-sm text-muted-foreground">
+                Soal ini tidak menyertakan pembahasan.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <footer className="shrink-0 border-t border-white/40 bg-white/45 px-2 shadow-[inset_0_1px_0_0_rgb(255_255_255/70%)] backdrop-blur-xl backdrop-saturate-150 md:hidden dark:border-white/10 dark:bg-background/45 dark:shadow-[inset_0_-1px_0_0_rgb(255_255_255/8%)]">
+        <div className="mx-auto flex min-h-14 w-full max-w-3xl items-center">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <ReviewNav
+              problems={problems}
+              statById={statById}
+              current={index}
+              onNavigate={setIndex}
+            />
+          </div>
+          <div
+            aria-hidden
+            className="mx-2 w-px shrink-0 self-stretch bg-border dark:bg-white/15"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            className="h-9 w-auto shrink-0 gap-1.5 rounded-full px-2 text-muted-foreground hover:bg-white/60 hover:text-foreground dark:hover:bg-white/10"
+          >
+            <HugeiconsIcon icon={ArrowShrink02FreeIcons} className="size-4" />
+            <span className="text-sm font-medium">Hasil</span>
+          </Button>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+===== src/components/new-learning/practice/explanation/badge.tsx =====
+import { cn } from "@/lib/utils";
+
+const BADGE = {
+  yours: {
+    label: "Jawabanmu",
+    className:
+      "border-[#7dd3fc] text-[#0c4a6e] bg-linear-to-b from-[#7dd3fc] to-[#38bdf8] shadow-[0_2px_0_0_#0284c7,inset_0_1px_0_rgb(255_255_255/0.65)]",
+  },
+  correct: {
+    label: "Benar",
+    className:
+      "border-[#6ee7b7] text-[#064e3b] bg-linear-to-b from-[#6ee7b7] to-[#34d399] shadow-[0_2px_0_0_#059669,inset_0_1px_0_rgb(255_255_255/0.65)]",
+  },
+  wrong: {
+    label: "Salah",
+    className:
+      "border-[#fda4af] text-[#4c0519] bg-linear-to-b from-[#fda4af] to-[#fb7185] shadow-[0_2px_0_0_#e11d48,inset_0_1px_0_rgb(255_255_255/0.55)]",
+  },
+} as const;
+
+export function AnswerBadge({ kind }: { kind: keyof typeof BADGE }) {
+  const badge = BADGE[kind];
+
+  return (
+    <span
+      className={cn(
+        "relative inline-flex h-5 w-full shrink-0 items-center justify-center overflow-hidden rounded-full border px-2 text-center text-[11px] font-semibold tracking-wide whitespace-nowrap sm:w-auto",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1/2 before:bg-linear-to-b before:from-white/50 before:to-transparent",
+        badge.className,
+      )}
+    >
+      <span className="relative z-10">{badge.label}</span>
+    </span>
+  );
+}
+
+/** Status chips on a reviewed choice: yours, the key, or a miss. */
+export function AnswerStatusBadges({
+  yours = false,
+  correct = false,
+}: {
+  yours?: boolean;
+  correct?: boolean;
+}) {
+  if (!yours && !correct) return null;
+
+  return (
+    <div className="flex shrink-0 flex-col gap-1 text-center sm:flex-row sm:items-center">
+      {yours ? <AnswerBadge kind="yours" /> : null}
+      {correct ? <AnswerBadge kind="correct" /> : null}
+      {yours && !correct ? <AnswerBadge kind="wrong" /> : null}
+    </div>
+  );
+}
+
+===== src/components/session/practice/choice-option-motion.tsx =====
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type PointerEvent,
+} from "react";
+import gsap from "gsap";
+import { cn } from "@/lib/utils";
+import { choiceOptionMotionClassName } from "@/components/session/practice/choice-letter";
+
+const hoverVars = { x: 0, scale: 1.03 };
+const restVars = { x: 0, scale: 1 };
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * GSAP owns `transform`. A disabled button, touch interaction, lost pointer
+ * capture, tab switch, or soal change can swallow the matching `pointerup`.
+ * Every one of those exits clears GSAP's inline transform so a pressed scale
+ * can never leak into the next render.
+ */
+export function useChoiceOptionMotion<T extends HTMLElement>(
+  disabled = false,
+  resetKey?: string | number,
+) {
+  const ref = useRef<T>(null);
+  const hoveredRef = useRef(false);
+  const armedRef = useRef(false);
+  const pressedRef = useRef(false);
+
+  const resetMotion = useCallback((immediate = false) => {
+    const el = ref.current;
+    hoveredRef.current = false;
+    pressedRef.current = false;
+    if (!el) return;
+
+    gsap.killTweensOf(el);
+    if (immediate || prefersReducedMotion()) {
+      gsap.set(el, { clearProps: "transform" });
+      return;
+    }
+
+    gsap.to(el, {
+      ...restVars,
+      overwrite: true,
+      duration: 0.25,
+      ease: "power3.out",
+      onComplete: () => gsap.set(el, { clearProps: "transform" }),
+    });
+  }, []);
+
+  useEffect(() => {
+    const releaseLostPress = () => {
+      if (pressedRef.current) resetMotion();
+    };
+    const resetOnBlur = () => resetMotion(true);
+    const resetWhenHidden = () => {
+      if (document.hidden) resetMotion(true);
+    };
+
+    window.addEventListener("pointerup", releaseLostPress);
+    window.addEventListener("pointercancel", releaseLostPress);
+    window.addEventListener("blur", resetOnBlur);
+    document.addEventListener("visibilitychange", resetWhenHidden);
+
+    return () => {
+      window.removeEventListener("pointerup", releaseLostPress);
+      window.removeEventListener("pointercancel", releaseLostPress);
+      window.removeEventListener("blur", resetOnBlur);
+      document.removeEventListener("visibilitychange", resetWhenHidden);
+      resetMotion(true);
+    };
+  }, [resetMotion]);
+
+  useLayoutEffect(() => {
+    hoveredRef.current = false;
+    armedRef.current = false;
+    resetMotion(true);
+
+    const frame = requestAnimationFrame(() => {
+      if (!hoveredRef.current) armedRef.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [disabled, resetKey, resetMotion]);
+
+  const tweenTo = useCallback(
+    (vars: gsap.TweenVars) => {
+      const el = ref.current;
+      if (!el || disabled || prefersReducedMotion()) return;
+      gsap.to(el, {
+        overwrite: true,
+        duration: 0.45,
+        ease: "power3.out",
+        ...vars,
+      });
+    },
+    [disabled],
+  );
+
+  const onPointerEnter = useCallback((event: PointerEvent<T>) => {
+    if (disabled || event.pointerType !== "mouse") return;
+    hoveredRef.current = true;
+    if (!armedRef.current) return;
+    tweenTo({ ...hoverVars, duration: 0.5 });
+  }, [disabled, tweenTo]);
+
+  const onPointerLeave = useCallback(() => {
+    armedRef.current = true;
+    resetMotion();
+  }, [resetMotion]);
+
+  const onPointerDown = useCallback((event: PointerEvent<T>) => {
+    if (disabled || !armedRef.current) return;
+    pressedRef.current = true;
+    hoveredRef.current = event.pointerType === "mouse";
+    tweenTo({ scale: 0.97, duration: 0.12, ease: "power2.out" });
+  }, [disabled, tweenTo]);
+
+  const onPointerUp = useCallback((event: PointerEvent<T>) => {
+    if (!armedRef.current || !pressedRef.current) return;
+    pressedRef.current = false;
+    const keepHover = event.pointerType === "mouse" && hoveredRef.current;
+    if (!keepHover) hoveredRef.current = false;
+    tweenTo({
+      ...(keepHover ? hoverVars : restVars),
+      duration: 0.35,
+    });
+  }, [tweenTo]);
+
+  const onPointerCancel = useCallback(() => {
+    armedRef.current = true;
+    resetMotion(true);
+  }, [resetMotion]);
+
+  return {
+    ref,
+    onPointerEnter,
+    onPointerLeave,
+    onPointerDown,
+    onPointerUp,
+    onPointerCancel,
+    onLostPointerCapture: onPointerCancel,
+  };
+}
+
+type ChoiceMotionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  resetKey?: string | number;
+};
+
+export function ChoiceMotionButton({
+  disabled,
+  resetKey,
+  className,
+  onPointerEnter,
+  onPointerLeave,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onLostPointerCapture,
+  ...props
+}: ChoiceMotionButtonProps) {
+  const motion = useChoiceOptionMotion<HTMLButtonElement>(!!disabled, resetKey);
+
+  return (
+    <button
+      type="button"
+      ref={motion.ref}
+      disabled={disabled}
+      className={cn(choiceOptionMotionClassName(), className)}
+      onPointerEnter={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onPointerEnter(event);
+        onPointerEnter?.(event);
+      }}
+      onPointerLeave={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onPointerLeave();
+        onPointerLeave?.(event);
+      }}
+      onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onPointerDown(event);
+        onPointerDown?.(event);
+      }}
+      onPointerUp={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onPointerUp(event);
+        onPointerUp?.(event);
+      }}
+      onPointerCancel={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onPointerCancel();
+        onPointerCancel?.(event);
+      }}
+      onLostPointerCapture={(event: PointerEvent<HTMLButtonElement>) => {
+        motion.onLostPointerCapture();
+        onLostPointerCapture?.(event);
+      }}
+      {...props}
+    />
+  );
+}
+
+type ChoiceMotionRowProps = HTMLAttributes<HTMLDivElement> & {
+  disabled?: boolean;
+  resetKey?: string | number;
+};
+
+export function ChoiceMotionRow({
+  disabled,
+  resetKey,
+  className,
+  onPointerEnter,
+  onPointerLeave,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onLostPointerCapture,
+  ...props
+}: ChoiceMotionRowProps) {
+  const motion = useChoiceOptionMotion<HTMLDivElement>(!!disabled, resetKey);
+
+  return (
+    <div
+      ref={motion.ref}
+      className={cn(choiceOptionMotionClassName(), className)}
+      onPointerEnter={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onPointerEnter(event);
+        onPointerEnter?.(event);
+      }}
+      onPointerLeave={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onPointerLeave();
+        onPointerLeave?.(event);
+      }}
+      onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onPointerDown(event);
+        onPointerDown?.(event);
+      }}
+      onPointerUp={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onPointerUp(event);
+        onPointerUp?.(event);
+      }}
+      onPointerCancel={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onPointerCancel();
+        onPointerCancel?.(event);
+      }}
+      onLostPointerCapture={(event: PointerEvent<HTMLDivElement>) => {
+        motion.onLostPointerCapture();
+        onLostPointerCapture?.(event);
+      }}
+      {...props}
+    />
+  );
+}
+
+===== src/components/session/practice/choice-letter.ts =====
+import { cn } from "@/lib/utils";
+
+export const practicePromptCardClassName =
+  "rounded-xl border border-border bg-white p-4 shadow-[0px_3px_0px_0px_rgb(228,228,228)] dark:border-white/12 dark:bg-[#2a2a2a] dark:shadow-[0px_3px_0px_0px_#111]";
+
+/**
+ * Color/border only — transform is driven by GSAP. Do not transition
+ * `transform` here or it fights the tween.
+ */
+export function choiceOptionMotionClassName() {
+  return "transform-gpu will-change-transform transition-[background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none";
+}
+
+/** Tint the option chip itself — not a see-through wash over the page. */
+export const choiceHoverClassName =
+  "hover:border-choice-selected hover:bg-[color-mix(in_srgb,var(--choice-selected)_8%,white)] dark:hover:border-[color-mix(in_srgb,var(--choice-selected)_55%,white)] dark:hover:bg-[color-mix(in_srgb,var(--choice-selected)_16%,#2a2a2a)]";
+
+export const zenvokusChoiceIdleClassName =
+  "border-border bg-white shadow-[0px_3px_0px_0px_rgb(228,228,228)] dark:border-white/12 dark:bg-[#2a2a2a] dark:shadow-[0px_3px_0px_0px_#111]";
+
+export const zenvokusChoiceHoverClassName =
+  "hover:border-[#0D7377] hover:bg-[color-mix(in_srgb,#0D7377_10%,white)] dark:hover:border-[#33999D] dark:hover:bg-[color-mix(in_srgb,#0D7377_22%,#2a2a2a)]";
+
+export const zenvokusChoiceSelectedClassName =
+  "border-[#0D7377] bg-[color-mix(in_srgb,#0D7377_10%,white)] dark:border-[#33999D] dark:bg-[color-mix(in_srgb,#0D7377_22%,#2a2a2a)]";
+
+export function choiceOptionSurfaceClassName({
+  selected = false,
+  zenvokus = false,
+}: {
+  selected?: boolean;
+  zenvokus?: boolean;
+} = {}) {
+  if (zenvokus) {
+    return selected
+      ? zenvokusChoiceSelectedClassName
+      : cn(zenvokusChoiceIdleClassName, zenvokusChoiceHoverClassName);
+  }
+
+  return selected
+    ? "border-choice-selected bg-[color-mix(in_srgb,var(--choice-selected)_8%,white)] dark:border-[color-mix(in_srgb,var(--choice-selected)_55%,white)] dark:bg-[color-mix(in_srgb,var(--choice-selected)_16%,#2a2a2a)]"
+    : cn(
+        "border-border bg-white shadow-[0px_3px_0px_0px_rgb(228,228,228)] dark:border-white/12 dark:bg-[#2a2a2a] dark:shadow-[0px_3px_0px_0px_#111]",
+        choiceHoverClassName,
+      );
+}
+
+/**
+ * Same 3px lip the option row already uses — just a smaller disc, no gradient.
+ */
+export function choiceLetterClassName({
+  selected = false,
+  correct,
+  zenvokus = false,
+}: {
+  selected?: boolean;
+  correct?: boolean | null;
+  zenvokus?: boolean;
+} = {}) {
+  return cn(
+    "flex size-8 shrink-0 items-center justify-center rounded-full border text-base font-semibold transition-[border-color,background-color,box-shadow,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+    correct === true &&
+      "border-success bg-success text-white shadow-[0_2px_0_0_color-mix(in_srgb,var(--success)_55%,black)]",
+    correct === false &&
+      "border-destructive bg-destructive text-white shadow-[0_2px_0_0_color-mix(in_srgb,var(--destructive)_55%,black)]",
+    correct == null &&
+      selected &&
+      (zenvokus
+        ? "border-[#0D7377] bg-[#0D7377] text-white shadow-[0_2px_0_0_#094E51] dark:border-[#33999D] dark:bg-[#0D7377] dark:shadow-[0_2px_0_0_#094E51]"
+        : "border-choice-selected bg-choice-selected text-primary-foreground shadow-[0_2px_0_0_var(--choice-selected-shadow)]"),
+    correct == null &&
+      !selected &&
+      (zenvokus
+        ? "border-black/8 bg-white text-foreground shadow-[0_2px_0_0_#e4e4e4] group-hover:border-[#0D7377] group-hover:bg-[#0D7377] group-hover:text-white dark:border-white/12 dark:bg-[#333] dark:text-white dark:shadow-[0_2px_0_0_#111] dark:group-hover:border-[#33999D] dark:group-hover:bg-[#0D7377] dark:group-hover:shadow-[0_2px_0_0_#094E51]"
+        : "border-black/8 bg-white text-foreground shadow-[0_2px_0_0_#e4e4e4] group-hover:border-choice-selected group-hover:bg-choice-selected group-hover:text-primary-foreground group-hover:shadow-[0_2px_0_0_var(--choice-selected-shadow)] dark:border-white/12 dark:bg-[#333] dark:text-white dark:shadow-[0_2px_0_0_#111] dark:group-hover:border-[color-mix(in_srgb,var(--choice-selected)_55%,white)] dark:group-hover:bg-choice-selected dark:group-hover:text-primary-foreground dark:group-hover:shadow-[0_2px_0_0_var(--choice-selected-shadow)]"),
+  );
+}
+
+===== src/components/session/practice/submit-button.tsx =====
+"use client";
+
+import { createContext, useContext, type ComponentProps } from "react";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export const PracticeSubmittingContext = createContext(false);
+
+/**
+ * The soal has been answered, so the control that submits it has nothing left
+ * to do and is dropped rather than shown dead.
+ *
+ * It is a context because the button doing the submitting belongs to whichever
+ * v1 renderer the type uses, each holding its own `submitted` state — there is
+ * no prop the session could thread down to all of them. Only the answering
+ * control reads it: a Continue or "Lihat Hasil" is rendered outside the
+ * provider, since after grading that is the one thing still worth pressing.
+ */
+export const PracticeSubmitHiddenContext = createContext(false);
+
+/**
+ * Disabled CTA on the practice wash: `bg-muted` + opacity vanished into the
+ * light page. A solid gray fill, darker type, and an inset ring keep the
+ * button readable without looking active.
+ */
+export const practiceCtaDisabledClassName =
+  "disabled:cursor-not-allowed disabled:opacity-100 disabled:shadow-none disabled:bg-[#d4d4d4] disabled:text-[#404040] disabled:ring-1 disabled:ring-inset disabled:ring-[#b0b0b0] dark:disabled:bg-[#3f3f3f] dark:disabled:text-[#e5e5e5] dark:disabled:ring-[#5a5a5a]";
+
+export function PracticeSubmitButton({
+  loading,
+  disabled,
+  children,
+  className,
+  ...props
+}: ComponentProps<typeof Button> & { loading?: boolean }) {
+  const sessionSubmitting = useContext(PracticeSubmittingContext);
+  const busy = loading ?? sessionSubmitting;
+  const hidden = useContext(PracticeSubmitHiddenContext);
+
+  if (hidden) return null;
+
+  return (
+    <Button
+      {...props}
+      disabled={disabled || busy}
+      aria-busy={busy}
+      className={cn(
+        "h-12 w-full rounded-xl text-base font-medium shadow-[0px_3px_0px_0px_var(--primary-shadow)] sm:w-[367px]",
+        className,
+        practiceCtaDisabledClassName,
+      )}
+    >
+      {busy && (
+        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+      )}
+      {children}
+    </Button>
+  );
+}
+
+===== src/components/session/practice/problem-prompt.tsx =====
+"use client";
+
+import {
+  AnnotationImages,
+  splitImageAnnotations,
+} from "@/components/ui/annotation-images";
+import { TextWithAnnotations } from "@/components/ui/text-with-annotations";
+import { HtmlWithMath } from "@/components/ui/html-with-math";
+import { splitProblemPrompt } from "@/components/session/practice/problem-prompt-parts";
+import { SOAL_TEXT_CLASS } from "@/components/session/practice/soal-text";
+import { cn } from "@/lib/utils";
+import type { WritingAnnotation } from "@/types/writing-practice";
+
+interface ProblemPromptProps {
+  text: string;
+  annotations?: WritingAnnotation[];
+  limitPlayback?: boolean;
+  className?: string;
+}
+
+/**
+ * Renders one line of `text`, sending it through the annotation player only
+ * when that is the half carrying the audio span.
+ */
+function PromptText({
+  text,
+  annotations,
+  limitPlayback,
+  className,
+}: {
+  text: string;
+  annotations?: WritingAnnotation[];
+  limitPlayback?: boolean;
+  className?: string;
+}) {
+  if (annotations && annotations.length > 0) {
+    return (
+      <TextWithAnnotations
+        text={text}
+        annotations={annotations}
+        className={cn(SOAL_TEXT_CLASS, className)}
+        limitPlayback={limitPlayback}
+      />
+    );
+  }
+
+  return (
+    <HtmlWithMath
+      html={text}
+      className={cn(SOAL_TEXT_CLASS, className)}
+    />
+  );
+}
+
+/**
+ * A soal's prompt: the instruction, and — when the payload carries one — the
+ * passage it points at, set apart rather than run together with it.
+ *
+ * A conversation is laid out as a script, one row per turn with the speaker
+ * named beside what they said, because that is the shape the learner has to
+ * read it in to answer: who asked, who answered. Prose keeps its paragraphs.
+ * Where there is no passage at all, this renders exactly what came before it.
+ */
+export function ProblemPrompt({
+  text,
+  annotations: allAnnotations,
+  limitPlayback,
+  className,
+}: ProblemPromptProps) {
+  const { images, rest: annotations } = splitImageAnnotations(allAnnotations);
+  const prompt = (
+    <PromptBody
+      text={text}
+      annotations={annotations}
+      limitPlayback={limitPlayback}
+      className={className}
+    />
+  );
+  if (images.length === 0) return prompt;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {prompt}
+      <AnnotationImages images={images} />
+    </div>
+  );
+}
+
+function PromptBody({
+  text,
+  annotations,
+  limitPlayback,
+  className,
+}: ProblemPromptProps) {
+  const { instruction, passage, dialogue, annotatedPart } =
+    splitProblemPrompt(text);
+
+  /*
+   * Annotations are handed only to the half that actually carries the audio
+   * span. A soal can arrive with an annotations array and no span in its text —
+   * routing that through the player renders an empty one.
+   */
+  if (!passage) {
+    return (
+      <PromptText
+        text={instruction}
+        annotations={annotatedPart === "instruction" ? annotations : undefined}
+        limitPlayback={limitPlayback}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {instruction ? (
+        <PromptText
+          text={instruction}
+          annotations={annotatedPart === "instruction" ? annotations : undefined}
+          limitPlayback={limitPlayback}
+          className={className}
+        />
+      ) : null}
+
+      <div
+        className={cn(
+          "rounded-lg border border-border bg-white p-4 dark:border-secondary dark:bg-secondary",
+          /*
+           * The reading sits a notch below the instruction rather than above
+           * it: the instruction is one line the learner reads once, and this is
+           * the body of text they come back to while answering.
+           */
+          "text-base leading-relaxed sm:text-[15px]",
+        )}
+      >
+        {dialogue ? (
+          <div className="flex flex-col gap-2.5">
+            {dialogue.map((turn, index) => (
+              <div
+                key={`${turn.speaker}-${index}`}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 max-sm:grid-cols-1"
+              >
+                <span className="shrink-0 font-semibold text-primary dark:text-white">
+                  {turn.speaker}
+                </span>
+                <HtmlWithMath
+                  inline
+                  html={turn.html}
+                  className={cn(SOAL_TEXT_CLASS, "min-w-0 text-foreground dark:text-white")}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <PromptText
+            text={passage}
+            annotations={annotatedPart === "passage" ? annotations : undefined}
+            limitPlayback={limitPlayback}
+            className="text-foreground dark:text-white"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+===== src/components/ui/button.tsx =====
+import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
+import { cva, type VariantProps } from "class-variance-authority";
+
+import { cn } from "@/lib/utils";
+
+const buttonVariants = cva(
+  "cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all  [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+        outline:
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        link: "text-primary underline-offset-4 hover:underline dark:text-brand",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+);
+
+function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+  }) {
+  const Comp = asChild ? Slot : "button";
+
+  return (
+    <Comp
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  );
+}
+
+export { Button, buttonVariants };
+
+===== src/components/ui/result/xp-bar.tsx =====
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+} from "motion/react";
+import { useAnimateXPBar } from "@/hooks/result/use-animate-xp-bar";
+import { playProgressTick } from "@/lib/progress-sfx";
+import { cn } from "@/lib/utils";
+
+const TICK_POSITIONS = ["20%", "40%", "60%", "80%"];
+
+/**
+ * Red to green, one distinct stop per tenth, so every ten points reads as
+ * progress rather than sitting on one yellow until the pass mark. The low end
+ * uses semantic red rather than the much darker brand maroon, so low-score
+ * labels and nodes remain legible in dark mode.
+ */
+const MASTERY_STOPS = [
+  "var(--mastery-low)",
+  "#ea580c",
+  "#f97316",
+  "#f59e0b",
+  "#fcb319",
+  "#eab308",
+  "#84cc16",
+  "#22c55e",
+  "#16a34a",
+  "#15803d",
+] as const;
+
+export function masteryColorAt(progress: number) {
+  const xp = Math.round(Math.max(0, Math.min(progress, 100)));
+  if (xp <= 0) return MASTERY_STOPS[0];
+  return MASTERY_STOPS[Math.min(MASTERY_STOPS.length, Math.ceil(xp / 10)) - 1];
+}
+
+/**
+ * The colour a block carries by its place on the track rather than by the
+ * score: the first is always the red end and the last the deep green, so a
+ * part-filled bar reads as a climb instead of one flat colour at the front.
+ */
+export function masterySegmentColor(index: number, count: number) {
+  const last = MASTERY_STOPS.length - 1;
+  if (count <= 1) return MASTERY_STOPS[last];
+  const stop = Math.round((Math.min(index, count - 1) * last) / (count - 1));
+  return MASTERY_STOPS[stop];
+}
+
+/** Result-style XP track: separate blocks, not one continuous fill. */
+export function CompactXPBar({
+  progress,
+  from,
+  fill = "solid",
+  size = "sm",
+  segments = 5,
+  animateFromZero = false,
+  start = true,
+  shiny = false,
+  duration = 2,
+  /** Delay before the fill starts — Calvin uses ~420ms on the result screen. */
+  delayMs = 0,
+  playSfx = true,
+  className,
+}: {
+  progress: number;
+  /** Start of the fill. Defaults to 0 when `animateFromZero`, else `progress`. */
+  from?: number;
+  fill?: "solid" | "mastery";
+  size?: "sm" | "md";
+  /** How many parts the track is cut into. */
+  segments?: number;
+  /** Fill from `from` (or 0) to `progress` on mount. */
+  animateFromZero?: boolean;
+  /**
+   * Hold the track at `from` until this turns true.
+   *
+   * The result panel inside the mobile feed is built the moment the last soal
+   * is graded, which is several screens before the learner scrolls to it. Left
+   * to mount, the bar filled — and ticked — to an empty room, and the learner
+   * arrived at a track that had already finished.
+   */
+  start?: boolean;
+  /** Periodically sweep a soft highlight across filled parts. */
+  shiny?: boolean;
+  duration?: number;
+  delayMs?: number;
+  /** Web Audio progress ticks while the bar fills (`docs/progress-sfx.md`). */
+  playSfx?: boolean;
+  className?: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const shouldAnimate = animateFromZero && !reducedMotion;
+  const xp = Math.round(Math.max(0, Math.min(progress, 100)));
+  const startXp = Math.round(
+    Math.max(0, Math.min(from ?? (shouldAnimate ? 0 : xp), 100)),
+  );
+  const count = Math.max(segments, 1);
+  const segmentSize = 100 / count;
+  const shownProgress = useMotionValue(shouldAnimate ? startXp : xp);
+  const [shown, setShown] = useState(shouldAnimate ? startXp : xp);
+  const lastTickAtRef = useRef(0);
+  const lastBoxRef = useRef(Math.floor(startXp / 10));
+  const sfxEnabled = playSfx && !reducedMotion && shouldAnimate && xp > startXp;
+
+  useMotionValueEvent(shownProgress, "change", (next) => {
+    setShown(next);
+    if (!sfxEnabled) return;
+    const now = performance.now();
+    const box = Math.floor(next / 10);
+    if (box > lastBoxRef.current) {
+      playProgressTick(next, true);
+      lastBoxRef.current = box;
+      lastTickAtRef.current = now;
+    } else if (now - lastTickAtRef.current > 70) {
+      playProgressTick(next, false);
+      lastTickAtRef.current = now;
+    }
+  });
+
+  useEffect(() => {
+    if (reducedMotion) {
+      shownProgress.set(xp);
+      setShown(xp);
+      return;
+    }
+
+    lastBoxRef.current = Math.floor(startXp / 10);
+    /*
+     * `now`, not 0: the reset below writes the motion value, and a write is a
+     * change like any other. Against a zero mark the 70ms gate is always open,
+     * so parking the bar at its start — on mount, and again when `start`
+     * flips — sounded a tick of its own before the fill had moved at all.
+     */
+    lastTickAtRef.current = performance.now();
+    shownProgress.set(shouldAnimate ? startXp : xp);
+    setShown(shouldAnimate ? startXp : xp);
+
+    if (!shouldAnimate || !start) return;
+
+    let controls: ReturnType<typeof animate> | undefined;
+    const timeoutId = window.setTimeout(() => {
+      controls = animate(shownProgress, xp, {
+        duration,
+        ease: (t) => 1 - (1 - t) ** 3,
+      });
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controls?.stop();
+    };
+  }, [
+    xp,
+    startXp,
+    reducedMotion,
+    shouldAnimate,
+    start,
+    duration,
+    delayMs,
+    shownProgress,
+  ]);
+
+  return (
+    <div
+      className={cn(
+        "flex w-full -skew-x-10 gap-[3px]",
+        size === "sm" ? "h-3" : "h-5",
+        className,
+      )}
+    >
+      {Array.from({ length: count }, (_, index) => {
+        const amount = Math.max(
+          0,
+          Math.min(1, (shown - index * segmentSize) / segmentSize),
+        );
+        const color = masterySegmentColor(index, count);
+
+        return (
+          <div
+            key={index}
+            className="relative min-w-0 flex-1 overflow-hidden rounded-full border border-primary/10 bg-primary/10 dark:border-brand/20 dark:bg-brand/15"
+          >
+            {amount > 0 ? (
+              <div
+                className={cn(
+                  "relative h-full overflow-hidden rounded-full",
+                  fill === "solid" && "bg-brand",
+                )}
+                style={{
+                  width: `${amount * 100}%`,
+                  background:
+                    fill === "mastery"
+                      ? `linear-gradient(90deg, color-mix(in srgb, ${color} 80%, transparent), ${color})`
+                      : undefined,
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute inset-x-0 top-1/4 rounded-full bg-white/25",
+                    size === "sm" ? "h-px" : "h-0.5",
+                  )}
+                />
+                {shiny && !reducedMotion ? (
+                  <motion.div
+                    aria-hidden="true"
+                    className="absolute inset-y-0 w-1/2 bg-linear-to-r from-transparent via-white/70 to-transparent blur-[1px]"
+                    initial={{ x: "-120%" }}
+                    animate={{ x: "260%" }}
+                    transition={{
+                      duration: 1.35,
+                      ease: "easeInOut",
+                      repeat: Infinity,
+                      repeatDelay: 2.65,
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function XPBar({
+  current_level,
+  previous_level,
+  delta_level,
+}: {
+  current_level: number;
+  previous_level: number;
+  delta_level: number;
+}) {
+  const {
+    bar_controls,
+    xp_gained_controls,
+    bar_scale_controls,
+    bar_width_percent,
+    current_display_xp_value,
+    current_bar_color_value,
+  } = useAnimateXPBar({
+    current_level_prop: current_level,
+    previous_level_prop: previous_level,
+    delta_level_prop: delta_level,
+  });
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div className="relative h-6 text-center">
+        <motion.span
+          className="absolute inset-x-0 text-lg font-semibold"
+          initial={{ opacity: 0, y: 10 }}
+          animate={xp_gained_controls}
+        >
+          {delta_level >= 0 ? "+" : ""}
+          {delta_level.toFixed(0)} XP
+        </motion.span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span
+          className="w-28 shrink-0 text-left text-sm font-bold"
+          style={{ transform: `skewX(${-10}deg)` }}
+        >
+          Progress Level:
+        </span>
+
+        <div
+          className="relative grow"
+          style={{ transform: `skewX(${-10}deg)` }}
+        >
+          <div
+            className="absolute -top-5 right-2 z-20 text-xs font-medium"
+            style={{ transform: `skewX(${10}deg)` }}
+          >
+            {`${current_display_xp_value} / 100`}
+          </div>
+
+          <div className="relative h-5 w-full overflow-hidden rounded-md border border-primary-foreground bg-slate-700 dark:bg-background">
+            {TICK_POSITIONS.map((pos) => (
+              <div
+                key={pos}
+                className="absolute top-0 bottom-0 w-0.5 bg-slate-500/50 dark:bg-secondary"
+                style={{ left: pos }}
+              />
+            ))}
+            <motion.div
+              className="relative z-10 h-full origin-center rounded-md"
+              animate={bar_scale_controls}
+            >
+              <motion.div
+                className="relative z-10 h-full rounded-sm"
+                style={{
+                  backgroundColor: current_bar_color_value,
+                  width: bar_width_percent,
+                }}
+                initial={{ width: `${(previous_level % 1) * 100}%` }}
+                animate={bar_controls}
+              >
+                <div className="absolute top-1/4 h-[3px] w-full rounded-full bg-white opacity-20 transition-all" />
+              </motion.div>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== src/app/globals.css =====
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *):not(.light-surface):not(.light-surface *));
+
+@theme inline {
+  /*
+   * Opaque brand tints. The rail runs behind the step badges, so a badge with
+   * an alpha background lets the line show through it; mixing against --card
+   * gives the same pastel at full opacity, and still follows the theme.
+   */
+  --tint-primary: color-mix(in srgb, var(--primary) 12%, var(--card));
+  --tint-brand: color-mix(in srgb, var(--brand) 18%, var(--card));
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-plus-jakarta-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-greeting: var(--font-lora);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-cta-section-bg: var(--cta-section-bg);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-gradient-from: var(--primary-gradient-from);
+  --color-primary-gradient-via: var(--primary-gradient-via);
+  --color-primary-gradient-to: var(--primary-gradient-to);
+  --color-primary-shadow: var(--primary-shadow);
+  --color-primary: var(--primary);
+  --color-choice-selected: var(--choice-selected);
+  --color-choice-selected-shadow: var(--choice-selected-shadow);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-header: var(--card-header);
+  --color-card-footer: var(--card-footer);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --line: var(--line);
+}
+
+:root {
+  /* The syllabus's walked path: its rail and the chevrons on its green rows. */
+  --path-green: #0b7a5c;
+  --radius: 0.625rem;
+  --background: #f5f5f5;
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --card-header: oklch(98.48% 0.002 15.58);
+  --card-footer: oklch(0.3459 0.1919 27.11);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  /*
+   * The Zenleap deep maroon, #660000 — the same value `--cta-section-bg` already
+   * carries and that the notes stylesheet falls back to. `--primary` had
+   * drifted a shade lighter and warmer (#82241c), which is why the header,
+   * the level card and the CTA never quite matched the brand.
+   *
+   * The shadow is the lip under every primary control, so it has to be darker
+   * than the fill, not merely more saturated: the old #820000 sat at the same
+   * lightness as the new maroon and the lip would have vanished.
+   */
+  --primary: #660000;
+  --primary-shadow: #3d0000;
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-gradient-from: var(--primary);
+  --primary-gradient-via: var(--primary);
+  --primary-gradient-to: var(--primary);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  /* Semantic state colors — tune shades to taste; keep contrast with foreground */
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #2563eb;
+  --info-foreground: #ffffff;
+  /*
+   * Answer-option selected/hover. Zenleap uses a deep navy so selection
+   * does not read as "wrong" (primary maroon). Other brands keep primary.
+   */
+  --choice-selected: #24548f;
+  --choice-selected-shadow: #163a68;
+  /* Brand tokens (zenleap default) — overridden per media-partner at runtime */
+  --brand: #fecf3a;
+  --brand-foreground: oklch(0.205 0 0);
+  --cta-section-bg: #660000;
+  /* --sidebar: oklch(0.985 0 0); */
+  --sidebar: oklch(0.9528 0.0046 78.3);
+  --sidebar-gradient: var(--sidebar);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --line: oklch(95.2% 0 89.88deg);
+}
+
+:root[data-brand-theme]:not([data-brand-theme="zenleap"]) {
+  --choice-selected: var(--primary);
+  --choice-selected-shadow: var(--primary-shadow);
+}
+
+.light-surface {
+  color-scheme: light;
+  --background: #eaeaea;
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --card-header: oklch(98.48% 0.002 15.58);
+  --card-footer: oklch(0.3459 0.1919 27.11);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #2563eb;
+  --info-foreground: #ffffff;
+  --sidebar: oklch(0.9528 0.0046 78.3);
+  --sidebar-gradient: var(--sidebar);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --line: oklch(95.2% 0 89.88deg);
+}
+
+.dark {
+  /* A near-black with a faint blue cast; surfaces carry it a step lighter. */
+  --background: #111318;
+  --foreground: oklch(0.985 0 0);
+  --card: #191c21;
+  --card-foreground: oklch(0.985 0 0);
+  --popover: #191c21;
+  --popover-foreground: oklch(0.985 0 0);
+  /*
+   * Same maroon as light, by request: one brand colour everywhere rather than a
+   * lightened one for the dark theme. It is a dark red on a dark page, so
+   * anything relying on the fill alone to separate from the background — a
+   * primary button on `--background` — leans on its border to do it.
+   */
+  --primary: #660000;
+  --primary-shadow: #3d0000;
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-gradient-from: var(--primary);
+  --primary-gradient-via: var(--primary);
+  --primary-gradient-to: var(--primary);
+  --secondary: #242830;
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: #242830;
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: #242830;
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: #22c55e;
+  --success-foreground: #052e16;
+  --warning: #f59e0b;
+  --warning-foreground: #1c1917;
+  --info: #3b82f6;
+  --info-foreground: #0b1220;
+  --brand: #fecf3a;
+  --brand-foreground: oklch(0.205 0 0);
+  --cta-section-bg: #660000;
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: #191c21;
+  --sidebar-gradient: var(--sidebar);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: #242830;
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --line: oklch(12.74% 0 89.88deg);
+  /* Dark surfaces some components name directly rather than through --card. */
+  --surface-raised: #191c21;
+  --surface-inset: #1b1e24;
+  --sidebar-shell: #15171c;
+}
+
+:root.dark[data-brand-theme="zenvokus"] {
+  --background: #0f172a;
+  --card: #1e293b;
+  --popover: #1e293b;
+  --secondary: #334155;
+  --muted: #334155;
+  --accent: #334155;
+  --sidebar-gradient: linear-gradient(180deg, #0f2928, #153938 50%, #0d4f49);
+}
+
+:root[data-brand-theme="zenvokus"] .zenvokus-vocab-drill-card {
+  color: #ffffff;
+  background-image: linear-gradient(135deg, #4a6fa5, #345d8a 50%, #1e3d6f);
+}
+
+:root.dark[data-brand-theme="zenvokus"] .zenvokus-vocab-drill-card {
+  color: #ffffff;
+  background-image: linear-gradient(135deg, #2e4a6e, #253d5e 50%, #1c3050);
+}
+
+/* Question HTML can carry inline colours, utility classes, or font tags.
+ * Neutralize the prompt in both themes; keep annotation controls intact.
+ */
+.practice-question-text,
+.practice-question-text *:not([data-ann-id]):not([data-ann-id] *):not(button):not(button *) {
+  color: var(--foreground) !important;
+}
+
+/* Payload `text-soal` writes paragraph breaks as `\n`; HTML would collapse
+ * them into spaces without this. Inherited by nested markup in the prompt. */
+.practice-question-text {
+  white-space: pre-line;
+}
+
+.dark .practice-question-text,
+.dark .practice-question-text *:not([data-ann-id]):not([data-ann-id] *):not(button):not(button *) {
+  color: #ffffff !important;
+}
+
+.dark .audio-play-icon,
+.dark .audio-play-icon path,
+.dark .audio-play-icon polygon {
+  fill: #000 !important;
+  stroke: none !important;
+}
+
+/*
+ * Practice page wash: global page colour, plus a faint theme-colour lift
+ * from mid-viewport down. Sheets start the wash higher and name the colour
+ * so they beat the drawer/dialog `bg-card` utility.
+ */
+.practice-page {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 41.12%,
+      color-mix(in srgb, var(--primary) 16%, transparent) 100%
+    ),
+    var(--background);
+}
+
+.dark .practice-page {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 41.12%,
+      color-mix(in srgb, var(--primary) 20%, transparent) 100%
+    ),
+    var(--background);
+}
+
+:is([data-slot="drawer-content"], [data-slot="dialog-content"]).practice-page {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 12%,
+      color-mix(in srgb, var(--primary) 16%, transparent) 100%
+    ),
+    var(--background);
+}
+
+.dark
+  :is(
+    [data-slot="drawer-content"],
+    [data-slot="dialog-content"]
+  ).practice-page {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 12%,
+      color-mix(in srgb, var(--primary) 20%, transparent) 100%
+    ),
+    var(--background);
+}
+
+/*
+ * Leaderboard page wash — 16% light / 20% dark, keyed to the leaderboard's
+ * olive and running top-down, since the podium sits at the top of the page.
+ *
+ * Unlike `.practice-page` this fades to `transparent` rather than sitting on
+ * `var(--background)`: the route paints it with a fixed full-bleed layer so the
+ * gradient can span the viewport instead of stopping at the sidebar, and the
+ * layout's own background has to show through underneath. Keeping the tint
+ * translucent is also what lets one rule serve both themes.
+ *
+ * #c2ce45 is specific to this page and matches no existing brand token.
+ */
+.leaderboard-page-wash {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #c2ce45 16%, transparent) 8.49%,
+    transparent 50%
+  );
+}
+
+.dark .leaderboard-page-wash {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #c2ce45 20%, transparent) 8.49%,
+    transparent 50%
+  );
+}
+
+/*
+ * Management list page washes share the leaderboard's full-bleed treatment,
+ * with a distinct tint for each type of space so they remain easy to orient.
+ */
+.management-page-wash {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--management-page-color) 14%, transparent) 8.49%,
+    transparent 52%
+  );
+}
+
+.dark .management-page-wash {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--management-page-color) 18%, transparent) 8.49%,
+    transparent 52%
+  );
+}
+
+.team-page-wash {
+  --management-page-color: #4f8fdc;
+}
+
+.rombel-page-wash {
+  --management-page-color: #8c2f4b;
+}
+
+.group-wallet-page-wash {
+  --management-page-color: #7667dc;
+}
+
+.course-page-wash {
+  --management-page-color: var(--primary);
+}
+
+/*
+ * Subscription catalog wash. Same full-bleed treatment as leaderboard
+ * (`fixed inset-0 z-0`): spans the viewport under the glass sidebar and
+ * transparent header. Light keeps primary + brand radials; dark is a single
+ * primary wash like `.practice-page` (no brand yellow).
+ */
+.subscription-page-wash {
+  background:
+    radial-gradient(
+      ellipse at 20% 10%,
+      color-mix(in oklch, var(--primary) 18%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 85% 0%,
+      color-mix(in oklch, var(--brand) 22%, transparent),
+      transparent 50%
+    );
+}
+
+.dark .subscription-page-wash {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 20%, transparent) 0%,
+    transparent 55%
+  );
+}
+
+/*
+ * A scene illustration torn out of the page instead of cropped into a card.
+ * One white rectangle pushed around by fractal noise makes the mask, so each
+ * side frays on its own and no two edges repeat — and because the noise only
+ * moves the mask, the artwork under it stays undistorted.
+ *
+ * The paper lip and the shadow sit on the frame rather than the masked element:
+ * CSS applies `filter` before `mask`, so a drop-shadow on the same element
+ * would trace the rectangle the tear was supposed to remove.
+ */
+.torn-paper {
+  --torn-paper-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' preserveAspectRatio='none'%3E%3Cfilter id='t' filterUnits='userSpaceOnUse' x='-24' y='-24' width='248' height='248'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.017 0.026' numOctaves='5' seed='13' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Crect x='15' y='15' width='170' height='170' fill='%23fff' filter='url(%23t)'/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--torn-paper-mask);
+  mask-image: var(--torn-paper-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.torn-paper-frame {
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.8))
+    drop-shadow(0 14px 26px rgba(15, 23, 42, 0.18));
+}
+
+.dark .torn-paper-frame {
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.14))
+    drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
+}
+
+/*
+ * Problem HTML arrives with its colours inline — `color:#374151` on the
+ * instruction, `color:#0f172a` on the sentence, and on some soals the emphasis
+ * itself — all chosen against a white page. An inline style beats every class,
+ * so a dark theme can only take them back with `!important`, and it has to
+ * claim the coloured element's descendants too: a `<strong>` inside a coloured
+ * `<p>` inherits a colour there is no `style` attribute to match.
+ *
+ * Scoped to elements the payload actually colours. Text that merely sits
+ * inside `.practice-rich-text` is left alone, so a wrapper colouring its own
+ * content — the correct answer on the review, say — still shows through.
+ */
+.practice-rich-text [style*="color"]:not([data-ann-id]),
+.practice-rich-text [style*="color"] *:not([data-ann-id]):not([data-ann-id] *),
+.practice-rich-text font[color]:not([data-ann-id]) {
+  color: var(--foreground) !important;
+}
+
+.practice-rich-text [style*="color"] :is(strong, b):not([data-ann-id] *),
+.practice-rich-text :is(strong, b)[style*="color"] {
+  color: var(--foreground) !important;
+}
+
+.dark .practice-rich-text [style*="color"]:not([data-ann-id]),
+.dark
+  .practice-rich-text
+  [style*="color"]
+  *:not([data-ann-id]):not([data-ann-id] *),
+.dark .practice-rich-text font[color]:not([data-ann-id]) {
+  color: #ffffff !important;
+}
+
+.dark .practice-rich-text [style*="color"] :is(strong, b):not([data-ann-id] *),
+.dark .practice-rich-text :is(strong, b)[style*="color"] {
+  color: #ffffff !important;
+}
+
+/*
+ * The notes CMS also writes plain Tailwind utilities — `bg-white`,
+ * `border-slate-200` on a heading `<header>`, and so on. Those resolve against
+ * this app's own stylesheet, carry no `dark:` variant, and are classes rather
+ * than inline styles, so neither the rule below nor `[&_div]:bg-transparent`
+ * touches them: the block renders as a white card, and since `notesCSS` forces
+ * its text white in dark mode, an empty one.
+ *
+ * Matched by family rather than by listing every shade. A `dark:`-prefixed
+ * utility would be caught too, but this content has none — carrying no dark
+ * variant is the whole problem.
+ */
+.dark
+  .notes-rich-content
+  :is(
+    [class~="bg-white"],
+    [class*="bg-slate-"],
+    [class*="bg-gray-"],
+    [class*="bg-zinc-"],
+    [class*="bg-neutral-"],
+    [class*="bg-stone-"]
+  ):not(table):not(thead):not(tbody):not(tr):not(th):not(td) {
+  background-color: transparent !important;
+}
+
+.dark
+  .notes-rich-content
+  :is(
+    [class*="border-slate-"],
+    [class*="border-gray-"],
+    [class*="border-zinc-"],
+    [class*="border-neutral-"],
+    [class*="border-stone-"]
+  ) {
+  border-color: rgb(255 255 255 / 12%) !important;
+}
+
+/*
+ * CMS note blocks occasionally ship `text-white` without a dark variant.
+ * The surrounding surface is deliberately flattened by `notesCSS`, so that
+ * utility would otherwise leave white copy on the light notes background.
+ */
+:root:not(.dark) .notes-rich-content [class~="text-white"] {
+  color: var(--foreground) !important;
+}
+
+/* The CMS key-section card keeps its spacing without adding a nested frame. */
+.notes-rich-content
+  [class~="rounded-2xl"][class~="border"]:is(
+    [class~="bg-white"],
+    [class*="bg-violet-"]
+  ) {
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
+/*
+ * Pattern blocks (`Pola`) ship `bg-violet-*` / `text-violet-*` with no dark
+ * variant. Drop the wash in both themes — it is a leftover of the CMS page,
+ * not of this surface.
+ */
+.notes-rich-content [class*="bg-violet-"] {
+  background-color: transparent !important;
+}
+
+.notes-rich-content [class*="text-violet-"] {
+  color: inherit !important;
+}
+
+.notes-rich-content [class*="border-violet-"] {
+  border-color: rgb(15 23 42 / 0.08) !important;
+}
+
+.dark .notes-rich-content [class*="text-violet-"] {
+  color: #fff !important;
+}
+
+.dark .notes-rich-content [class*="border-violet-"] {
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+
+/*
+ * Token chips in a pattern row: the payload mixes `px-4 py-3` placeholders
+ * with `px-3 py-2` audio wraps. One size, one border, matching `[WAKTU]`.
+ * Nested `[data-ann-id]` chips would otherwise add a second, smaller pill.
+ */
+.notes-rich-content
+  [class~="flex"][class~="flex-wrap"]
+  > span[class~="rounded-xl"] {
+  padding: 0.75rem 1rem !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: #cbd5e1 !important;
+  background-color: #fff !important;
+  color: inherit !important;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.dark
+  .notes-rich-content
+  [class~="flex"][class~="flex-wrap"]
+  > span[class~="rounded-xl"] {
+  border-color: rgb(255 255 255 / 0.12) !important;
+  background-color: transparent !important;
+  color: #fff !important;
+}
+
+.notes-rich-content
+  [class~="flex"][class~="flex-wrap"]
+  > span[class~="rounded-xl"]
+  [data-ann-id] {
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: none;
+  filter: none;
+}
+
+.notes-rich-content
+  [class~="flex"][class~="flex-wrap"]
+  > span[class~="rounded-xl"]
+  [data-ann-id]:hover {
+  transform: none;
+}
+
+/* Low mastery is semantic red, separate from the darker brand maroon. */
+:root {
+  --mastery-low: #dc2626;
+}
+
+.dark {
+  --mastery-low: #ef4444;
+}
+
+/* The CMS title `<header>` reads as plain copy, not a boxed card. */
+.notes-rich-content header {
+  margin-inline: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/*
+ * Note HTML carries its own inline backgrounds, written for a white page: a
+ * `background:#fff` card is invisible there, and a glaring white block on a
+ * dark one — with the white text this content forces sitting on top of it,
+ * which is why it reads as an empty box rather than a card.
+ *
+ * `notesCSS` already strips notes of their own surface — `[&_div]:bg-transparent`
+ * alongside `rounded-none`, `border-none`, `p-0`. An inline style simply
+ * outranks those utilities, so the dark themes have to take it back here.
+ */
+.dark
+  .notes-rich-content
+  [style*="background"]:not([data-ann-id]):not(table):not(thead):not(tbody):not(
+    tr
+  ):not(th):not(td) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+@keyframes note-audio-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 2px 10px color-mix(in srgb, var(--note-audio) 22%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--note-audio) 18%, transparent),
+      inset 0 1px rgb(255 255 255 / 0.65);
+  }
+  50% {
+    box-shadow:
+      0 4px 18px color-mix(in srgb, var(--note-audio) 38%, transparent),
+      0 0 0 6px color-mix(in srgb, var(--note-audio) 12%, transparent),
+      inset 0 1px rgb(255 255 255 / 0.8);
+  }
+}
+
+@keyframes note-audio-pulse-dark {
+  0%,
+  100% {
+    box-shadow:
+      0 4px 16px rgb(0 0 0 / 0.28),
+      0 0 0 3px color-mix(in srgb, var(--note-audio-dark) 28%, transparent),
+      inset 0 1px rgb(255 255 255 / 0.2);
+  }
+  50% {
+    box-shadow:
+      0 6px 22px rgb(0 0 0 / 0.38),
+      0 0 18px color-mix(in srgb, var(--note-audio-dark) 45%, transparent),
+      0 0 0 6px color-mix(in srgb, var(--note-audio-dark) 18%, transparent),
+      inset 0 1px rgb(255 255 255 / 0.32);
+  }
+}
+
+/*
+ * Audio chips in notes: frosted glass with a static dashed rim so they read
+ * as playable. The rim stays put — only a soft pulse while audio is playing.
+ * Blue (blue 500) in light mode, whatever the brand colour.
+ */
+.notes-rich-content [data-ann-id] {
+  --note-audio: #3b82f6;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 2.15em;
+  min-block-size: 2.15em;
+  margin: 0.12em 0.16em;
+  padding: 0.12em 0.7em;
+  vertical-align: middle;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  border-radius: 9999px;
+  border: 1.5px dashed color-mix(in srgb, var(--note-audio) 58%, white);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.42), transparent 48%),
+    color-mix(in srgb, var(--note-audio) 16%, rgb(255 255 255 / 0.58));
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+  box-shadow:
+    0 2px 10px color-mix(in srgb, var(--note-audio) 18%, transparent),
+    inset 0 1px rgb(255 255 255 / 0.62);
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.notes-rich-content [data-ann-id]:hover {
+  transform: translateY(-1px) scale(1.04);
+  filter: brightness(1.06);
+}
+
+.notes-rich-content [data-ann-id]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--note-audio) 55%, white);
+  outline-offset: 3px;
+}
+
+.notes-rich-content [data-ann-id].is-playing {
+  border-color: color-mix(in srgb, var(--note-audio) 70%, white);
+  animation: note-audio-pulse 1.15s ease-in-out infinite;
+}
+
+/* In dark mode the chips are green (emerald 500), whatever the brand colour. */
+.dark .notes-rich-content [data-ann-id] {
+  --note-audio-dark: #10b981;
+  border-color: color-mix(in srgb, var(--note-audio-dark) 72%, white);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 50%),
+    color-mix(in srgb, var(--note-audio-dark) 22%, rgb(255 255 255 / 0.08));
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.28),
+    inset 0 1px color-mix(in srgb, var(--note-audio-dark) 28%, rgb(255 255 255 / 0.16));
+}
+
+.dark .notes-rich-content [data-ann-id]:focus-visible {
+  outline-color: color-mix(in srgb, var(--note-audio-dark) 70%, white);
+}
+
+.dark .notes-rich-content [data-ann-id].is-playing {
+  border-color: color-mix(in srgb, var(--note-audio-dark) 70%, white);
+  animation-name: note-audio-pulse-dark;
+}
+
+/*
+ * An image carrying audio keeps the dashed rim but not the pill: a 9999px
+ * radius on a picture crops it to a circle, and the hover scale jumps a whole
+ * illustration around.
+ */
+.notes-rich-content [data-ann-id]:is(img, :has(img)) {
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-width: 100%;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.notes-rich-content [data-ann-id]:is(img, :has(img)):hover {
+  transform: none;
+}
+
+/*
+ * A plain image annotation (`data-ann-type="image"`) carries an ann id but no
+ * audio — `useNotesContent` only marks playable ones `role="button"`. Without
+ * this it picked up the chip: a tinted fill showing through the padding as a
+ * coloured strip, and inline-flex + margin leaving a gap under the picture.
+ */
+.notes-rich-content img[data-ann-type="image"]:not([role="button"]) {
+  display: block;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin-block: 0;
+  padding: 0;
+  cursor: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: none;
+  filter: none;
+}
+
+.notes-rich-content [data-ann-id]:has(img) img {
+  border-radius: 0.75rem !important;
+}
+
+.notes-rich-content table {
+  margin-block: 0.75rem;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background: rgb(255 255 255 / 0.42);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+  box-shadow:
+    0 8px 28px rgb(15 23 42 / 0.08),
+    inset 0 1px rgb(255 255 255 / 0.7);
+}
+
+.dark .notes-rich-content table {
+  border-color: rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.045);
+  box-shadow:
+    0 10px 32px rgb(0 0 0 / 0.32),
+    inset 0 1px rgb(255 255 255 / 0.12);
+}
+
+.notes-rich-content :is(th, td) {
+  border-color: rgb(15 23 42 / 0.06) !important;
+  background-color: transparent !important;
+}
+
+.dark .notes-rich-content :is(th, td) {
+  border-color: rgb(255 255 255 / 0.08) !important;
+}
+
+.notes-rich-content thead :is(th, td) {
+  background: rgb(255 255 255 / 0.38) !important;
+}
+
+.dark .notes-rich-content thead :is(th, td) {
+  background: color-mix(in srgb, var(--brand) 10%, rgb(255 255 255 / 0.07)) !important;
+}
+
+.notes-rich-content tbody tr:nth-child(odd) :is(th, td) {
+  background: rgb(15 23 42 / 0.035) !important;
+}
+
+.notes-rich-content tbody tr:nth-child(even) :is(th, td) {
+  background: rgb(255 255 255 / 0.18) !important;
+}
+
+.dark .notes-rich-content tbody tr:nth-child(odd) :is(th, td) {
+  background: rgb(255 255 255 / 0.035) !important;
+}
+
+.dark .notes-rich-content tbody tr:nth-child(even) :is(th, td) {
+  background: rgb(255 255 255 / 0.012) !important;
+}
+
+.notes-rich-content tbody tr:hover :is(th, td) {
+  background: color-mix(in srgb, var(--primary) 8%, rgb(255 255 255 / 0.35)) !important;
+}
+
+.dark .notes-rich-content tbody tr:hover :is(th, td) {
+  background: color-mix(in srgb, var(--brand) 14%, rgb(255 255 255 / 0.07)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-rich-content [data-ann-id] {
+    animation: none;
+  }
+}
+
+/*
+ * Only `<img>` breaks out of the reading gutter. Prose stays padded; pictures
+ * use a negative margin equal to the scroll container's own padding so they
+ * stay inside that padding box (and are not clipped at scroll position 0).
+ */
+.notes-bleed-images img {
+  display: block;
+  width: calc(100% + 2 * var(--note-gutter, 1rem)) !important;
+  max-width: none !important;
+  height: auto;
+  margin-inline: calc(-1 * var(--note-gutter, 1rem)) !important;
+  padding-inline: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.notes-bleed-images table img {
+  width: auto !important;
+  max-width: 100% !important;
+  margin-inline: 0 !important;
+}
+
+/*
+ * The report button row under an image (report-image-button.tsx) bleeds by the
+ * same gutter, so the button sits flush with the picture's right edge instead
+ * of the prose padding.
+ */
+.notes-bleed-images [data-img-report-host] {
+  margin-inline: calc(-1 * var(--note-gutter, 1rem));
+}
+
+.notes-bleed-images table [data-img-report-host] {
+  margin-inline: 0;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply text-foreground bg-background;
+    /* background: var(--color-background);
+    background-image: radial-gradient(circle, #73737350 1px, transparent 1px);
+    background-size: 10px 10px;
+    background-attachment: fixed;
+  }
+  .dark body {
+    background: var(--color-background);
+    background-image: radial-gradient(circle, rgba(115, 115, 115, 0.25) 1px, transparent 1px);
+    background-size: 10px 10px;
+    background-attachment: fixed; */
+  }
+
+  ::selection {
+    background-color: #660000;
+    color: #fff;
+  }
+}
+
+html {
+  font-size: clamp(16px, calc(100vw / 1512 * 16), 24px);
+  view-transition-name: page;
+  overscroll-behavior: none;
+}
+
+/* iOS WebKit can leave composited fixed UI at its pre-navigation scroll position. */
+@supports (-webkit-touch-callout: none) {
+  html {
+    view-transition-name: none;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gold-stripe-move {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.gold-stripe-bg {
+  overflow: hidden;
+}
+
+.gold-stripe-bg::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(255, 199, 0) 0 36px,
+    rgb(255 231 0 / 0.55) 36px 72px,
+    rgb(255, 199, 0) 72px 108px,
+    rgb(255 231 0 / 0.55) 108px 144px
+  );
+  z-index: 0;
+  animation: gold-stripe-move 28s linear infinite;
+}
+
+/*
+ * Frosted pill for the header HUD — currently the credit badge.
+ *
+ * The rim is drawn by `::after` rather than `border`: a flat border keeps one
+ * colour all the way round, while masking a gradient's border box against its
+ * content box leaves a 1px ring that is bright where light would catch the
+ * glass and fades along the flanks. That gradient is what reads as glass; the
+ * blur alone just reads as a translucent box.
+ */
+.glass-pill {
+  background: color-mix(in srgb, var(--primary) 28%, rgb(255 255 255 / 0.64));
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, white);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  box-shadow:
+    0 2px 10px color-mix(in srgb, var(--primary) 18%, transparent),
+    inset 0 1px rgb(255 255 255 / 0.55);
+}
+
+.dark .glass-pill {
+  background: color-mix(in srgb, var(--brand) 18%, rgb(255 255 255 / 0.08));
+  border: 1px solid
+    color-mix(in srgb, var(--brand) 28%, rgb(255 255 255 / 0.12));
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.28),
+    inset 0 1px color-mix(in srgb, var(--brand) 30%, rgb(255 255 255 / 0.12));
+}
+
+/* Sidebar selection keeps the maroon in dark mode too, instead of the
+ * brand-yellow wash other glass pills use. */
+.dark .glass-pill.glass-pill-primary {
+  background: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 60%, rgb(255 255 255 / 0.25));
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.28),
+    inset 0 1px rgb(255 255 255 / 0.12);
+}
+
+.glass-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4),
+    rgb(255 255 255 / 0) 35% 65%,
+    rgb(255 255 255 / 0.4)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* The rim paints over in-flow content, so the pill's own children are lifted
+   above it. */
+.glass-pill > * {
+  position: relative;
+  z-index: 1;
+}
+
+/*
+ * Stronger fill for glass that sits on photography — the course cover HUD —
+ * so the tint holds against busy art without giving up the frost.
+ */
+.glass-pill-hud {
+  background: color-mix(in srgb, var(--primary) 52%, rgb(255 255 255 / 0.38));
+  border-color: color-mix(in srgb, var(--primary) 62%, white);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    0 2px 12px color-mix(in srgb, var(--primary) 28%, transparent),
+    inset 0 1px rgb(255 255 255 / 0.5);
+}
+
+.dark .glass-pill-hud {
+  background: color-mix(in srgb, var(--brand) 36%, rgb(255 255 255 / 0.1));
+  border-color: color-mix(in srgb, var(--brand) 45%, rgb(255 255 255 / 0.16));
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.32),
+    inset 0 1px color-mix(in srgb, var(--brand) 40%, rgb(255 255 255 / 0.14));
+}
+
+/*
+ * Same frost as `.glass-pill`, without the primary wash — for counts and
+ * other chrome that should recede on photography.
+ */
+.glass-pill-neutral {
+  background: rgb(255 255 255 / 0.22);
+  border-color: rgb(255 255 255 / 0.42);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  box-shadow:
+    0 2px 10px rgb(0 0 0 / 0.18),
+    inset 0 1px rgb(255 255 255 / 0.5);
+}
+
+.dark .glass-pill-neutral {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.18);
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.32),
+    inset 0 1px rgb(255 255 255 / 0.14);
+}
+
+/*
+ * Brand-tinted glass, light mode only.
+ *
+ * `.glass-pill` is primary-tinted in light but brand-tinted in dark, so a
+ * surface that has to read as brand in both themes — the topup package
+ * selection, which sits directly under a brand-yellow CTA — adds this next to
+ * `.glass-pill` to override just the light half. The `.dark .glass-pill` rules
+ * already use `--brand`, so dark needs no override and this selector
+ * deliberately does not match there.
+ */
+:root:not(.dark) .glass-pill-brand {
+  background: color-mix(in srgb, var(--brand) 34%, rgb(255 255 255 / 0.7));
+  border-color: color-mix(in srgb, var(--brand) 55%, white);
+  box-shadow:
+    0 2px 10px color-mix(in srgb, var(--brand) 30%, transparent),
+    inset 0 1px rgb(255 255 255 / 0.6);
+}
+
+/*
+ * Larger glass tile — same rim as `.glass-pill`, but the fill is left to the
+ * caller so a card can carry a primary or brand wash in either theme.
+ */
+.glass-tile {
+  position: relative;
+  -webkit-backdrop-filter: saturate(140%) blur(16px);
+  backdrop-filter: saturate(140%) blur(16px);
+  box-shadow:
+    0 8px 24px rgb(15 23 42 / 0.08),
+    inset 0 1px rgb(255 255 255 / 0.45);
+}
+
+.dark .glass-tile {
+  box-shadow:
+    0 8px 28px rgb(0 0 0 / 0.35),
+    inset 0 1px rgb(255 255 255 / 0.14);
+}
+
+.glass-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.5),
+    rgb(255 255 255 / 0) 35% 65%,
+    rgb(255 255 255 / 0.35)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.glass-tile > * {
+  position: relative;
+  z-index: 1;
+}
+
+/*
+ * `scrollbar-hide` is used across the app (subcourse tabs, continue-learning
+ * rail, leaderboard carousel) for a horizontally-scrollable pill/card strip
+ * where the scroll affordance is the content overflowing the edge, not a
+ * track. It was never actually defined, so it silently did nothing outside
+ * iOS Safari (which already auto-hides overlay scrollbars) — Chrome and
+ * Firefox painted the track this fixes.
+ */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+===== docs/learning-experience-baru.md =====
+# Spek Learning Experience Baru
+
+> Rangkuman requirement, 6 Agustus 2026. Sumbernya hasil R&D + keputusan produk sepanjang Juli–Agustus.
+>
+> Yang belum diputuskan ditandai ⚠️ di bagian akhir.
+>
+> Salinan dari `spek-le-baru.md`. Dokumen yang sama juga ada di repo `malaka-dojo-ios` (`docs/learning-experience-baru.md`) — kalau salah satu diupdate, update dua-duanya.
+
+---
+
+## 1. Struktur konten
+
+```
+Course → Lesson → Skill
+```
+
+**Ga berubah** dari LE lama. Yang berubah cara masuknya, bukan taksonominya.
+
+---
+
+## 2. Dua entry point
+
+| | Sequential | Akselerasi |
+|---|---|---|
+| Alur | Skill satu per satu, berurutan | Bebas, soal diambil adaptive engine sesuai mastery |
+| Granularitas | 1 session per skill | Per session |
+| Varian | — | Dua: campuran, dan speaking-only |
+| Cara koreksi | 3 mode (pahe/basic/premium) | Selalu AI |
+| Ngegate | Ya | Ga |
+
+**Empat tombol practice per practice-type ga ada di LE baru.** Quick, Speaking, Writing, Vocab sebagai entry point terpisah cuma hidup di LE lama. Akselerasi itu penerus "adaptive" yang sekarang, cuma ganti nama dan dikelompokkan ulang.
+
+---
+
+## 3. Isi satu session sequential
+
+1. **Baca notes** — materi skill itu
+2. **5–8 butir soal campuran** — writing, speaking, quick dalam satu rangkaian
+3. **Lolos minimum mastery** → skill berikutnya kebuka
+
+Dari sisi user, tiga tipe soal itu harus kerasa satu rangkaian, bukan tiga latihan yang ditempel.
+
+---
+
+## 4. Review session
+
+Muncul **tiap 3 skill** dan di **skill terakhir tiap lesson**.
+
+- **Ngegate** — wajib lolos buat lanjut
+- **Nyumbang ke mastery**
+- Cuma bisa dikerjain lewat jalur sequential, ga bisa lewat akselerasi
+
+Kalau skill terakhir lesson kebetulan juga kelipatan 3, **cuma muncul satu review**, bukan dua.
+
+**Efek samping yang penting:** akselerasi bisa naikin mastery dan ngebuka skill, tapi ga bisa nyelesaiin review. Jadi user yang gebukin akselerasi paling jauh bisa lompat 3 skill, terus mentok di review.
+
+---
+
+## 5. Tiga mode koreksi
+
+| Mode | Isi soal |
+|---|---|
+| Pahe | Algo semua |
+| Basic | Campur algo + AI |
+| Premium | AI semua |
+
+**Mode nempel di entitlement sebagai batas atas, bukan sebagai satu nilai.** Paket nentuin mode apa aja yang boleh; user milih di dalamnya.
+
+Aturan mode yang bisa dipake:
+
+> **mode yang bisa dipake = mode yang dibolehin paket, dibatesin lagi sama mode yang disediain app**
+
+User paket premium buka Tsel App → tetep dapet pahe, karena Tsel cuma nyediain itu. Orang yang sama buka web → dapet tiga-tiganya lagi.
+
+Kalau hasilnya cuma satu mode, **pemilih mode ga ditampilin sama sekali.**
+
+Mode dikunci ke session yang lagi jalan — ganti mode di tengah ga ngubah session yang berjalan, berlaku buat session berikutnya.
+
+---
+
+## 6. Grading
+
+**Per butir soal**, bukan bulk per session.
+
+Alasannya: dalam satu session tipe soalnya campur, dan tiap tipe punya engine beda. Engine dipilih dari kombinasi **tipe soal × mode**.
+
+Yang milih engine itu **ZenBrain**, bukan kita. Kita ngirim butir + tipe + mode; ZenBrain yang mutusin.
+
+⚠️ Yang **ga berubah**: credit tetep dipotong **per session** setelah grading kelar, bukan per butir. Grading per butir itu mekanisme nilai; satuan tagihan tetep session.
+
+---
+
+## 7. Mastery — ga berubah sama sekali
+
+- Cara ngitung sama persis
+- Mastery per practice type, diagregasi jadi overall
+- Mastery vocab **ga ikut** agregasi overall (ini by design, bukan bug)
+- Mastery per lesson dan skill tetep kebaca user
+- Akselerasi dan sequential nyumbang ke angka yang sama
+
+---
+
+## 8. Koeksistensi dengan LE lama
+
+**LE lama ga disunset.** Ada course pake LE baru, ada yang pake LE lama, hidup barengan di app yang sama.
+
+Penanda tipe LE ada di level **course**, bukan subcourse atau skill. Satu course satu LE, ga campur di dalamnya.
+
+| | LE lama | LE baru |
+|---|---|---|
+| Entry point | 4 tombol practice-type | Sequential + akselerasi |
+| Grading | Bulk per session | Per butir |
+| Unlock | Ga ada, semua bebas | Per skill |
+| Mode | Ga kenal mode | 3 mode |
+
+**Aturan buat engineer: ga ada kode lama yang dihapus.** Semua yang dibangun sifatnya nambah cabang, bukan ngganti.
+
+---
+
+## 9. Dua app, dua batasan
+
+| | Web ZenLEAP | Tsel App |
+|---|---|---|
+| LE | Lama + baru | **Baru doang** |
+| Mode | Semua | **Pahe doang** |
+| Cara akses | Credit + program | Program doang |
+
+Konsekuensi buat Tsel:
+- Course LE lama **ga boleh muncul** di katalognya
+- Pemilih mode ga pernah muncul
+- Kata "credit" ga boleh muncul di mana pun, termasuk di payload
+
+---
+
+## 10. Aturan teknis yang ga boleh dilanggar
+
+**App ga ngitung apa-apa.** Nilai, ambang batas, skill mana yang kebuka — semua dari server. Kalau app yang ngitung, gembok mastery bisa diakalin dari klien.
+
+**Penolakan di server.** Item kekunci yang diakses langsung harus ditolak server, bukan cuma disembunyiin dari tampilan.
+
+**Tiga sebab terkunci dibedain:** belum cukup mastery · belum lewat review · program habis. Tiga sebab beda, tiga langkah lanjutan beda. Kalau digabung, user yang programnya abis ngira dia kurang pinter.
+
+**Konsep internal ga bocor ke app.** Tim, rombel, wallet, credit — ga muncul di tampilan maupun di payload.
+
+**Course LE lama ga boleh berubah perilaku.** Ini regresi paling penting; banyak kode yang disentuh jadi gampang bocor.
+
+---
+
+## 11. ⚠️ Yang belum diputuskan
+
+**Pahe bisa nge-grade writing dan speaking ga?**
+Session sequential isinya butir campuran, tapi pahe cuma algo. Kalau algo ga bisa nilai writing/speaking, session pahe isinya quick doang — dan itu bentuk yang **beda mendasar** dari spek di bagian 3, bukan sekadar versi hemat. Ini paling mendesak karena desainnya lagi dikerjain.
+
+**Tsel dapet akselerasi ga?**
+Akselerasi selalu AI, Tsel pahe-only. Kalau ga dapet, user Tsel cuma punya satu jalur belajar tanpa cara ngasah bagian lemah di luar urutan.
+
+**Minimum mastery buat lolos skill itu berapa, dan diukur di level apa?**
+Mastery diukur per practice-type per subcourse. Skill ada di bawah subcourse. Jadi angka mana yang dipake buat mutusin lolos-ga-lolos satu skill? Ini pertanyaan ke Sabda/ZenBrain.
+
+**Verdict unlock keluar dari sisi mana?**
+ZenBrain megang angka mastery. Yang megang struktur skill dan urutan sequential siapa? Yang ga boleh: dua sistem sama-sama ngeluarin keputusan unlock.
+
+**PM grup E udah tau soal tiga mode belum?**
+Kontrak grading kita ngirim field mode. Kalau di sisi mereka belum ada logika yang bacanya, field itu cuma numpang lewat.
+
