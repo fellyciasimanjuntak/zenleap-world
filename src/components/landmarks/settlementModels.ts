@@ -1,15 +1,14 @@
 import { Miniature, p } from './miniature'
+import { cornerBlock, courtyard, gatehouse, guildhall, terraceFlats, vaultedHall, workshops } from './townBuildings'
+import type { IslandArchitecture } from './islandArchitecture'
+import { SETTLEMENT_DOOR, STOREY as storey } from './buildingScale'
 
 // All dimensions are in island space. Foundations go below grade, and the
 // broadest eaves, tent pegs and crane tip fit inside a .145-radius plot.
 const tentCloth = '#e8d2a8'
 const tentLeather = '#c98a4b'
 const straw = '#c9a24a'
-const wood = '#d9b98a'
-const stone = '#e8e0d0'
 const ink = '#39464a'
-// Measured from finished floor to finished floor in island coordinates.
-const storey = .072
 
 function footing(m: Miniature, width: number, depth: number, color: string) {
   m.box(0, -.015, 0, width, .06, depth, color)
@@ -25,11 +24,12 @@ function foldedRoof(m: Miniature, halfWidth: number, depth: number, eave: number
   m.box(0, eave + rise, 0, .013, .012, depth + .004, color)
 }
 
-function tent(m: Miniature, variant: number) {
+function tent(m: Miniature, variant: number, style: IslandArchitecture) {
   const ridge = variant % 2 === 0 ? .085 : .093
   footing(m, .142, .126, '#926e50')
   m.box(0, .017, 0, .145, .014, .143, tentLeather)
   foldedRoof(m, .082, .17, .018, ridge, tentCloth)
+  foldedRoof(m, .083, .034, .020, ridge, style.trim)
   // Recess the inner canvas behind the open front, leaving the ridge pole visible.
   for (let i = 0; i < 6; i++) {
     const width = .145 * (1 - (i + .5) / 6)
@@ -45,18 +45,18 @@ function tent(m: Miniature, variant: number) {
   }
 }
 
-function hut(m: Miniature, variant: number) {
+function hut(m: Miniature, variant: number, style: IslandArchitecture) {
   for (const x of [-.046, .046]) for (const z of [-.046, .046]) {
     m.box(x, -.008, z, .017, .069, .017, p.timber)
   }
   m.part('drum', [0, .024, 0], [.072, .019, .068], p.cedar)
   m.part('drum', [0, .054, 0], [.068, .062, .062], '#8a6038')
-  m.box(0, .053, .056, .032, .049, .01, p.timber)
+  m.box(0, .025 + SETTLEMENT_DOOR / 2, .056, .032, SETTLEMENT_DOOR, .01, p.timber)
   const rise = .046 + .004 * (variant % 3)
   const eave = .084
   m.part('drum', [0, eave, 0], [.097, .013, .091], '#956f37')
   m.part('peak', [0, eave + rise / 2, 0], [.098, rise, .093], straw)
-  m.part('peak', [0, eave + rise * .64, 0], [.070, rise * .75, .066], '#d9b968')
+  m.part('peak', [0, eave + rise * .64, 0], [.070, rise * .75, .066], style.trim)
   m.post(0, eave + rise, 0, .005, .012, p.cedar)
 }
 
@@ -66,17 +66,17 @@ function framedWindow(m: Miniature, x: number, y: number, z: number) {
   m.box(x, y - .021, z, .037, .006, .013, p.limestone)
 }
 
-function cottage(m: Miniature, masonry: boolean, variant: number) {
-  const width = masonry ? .142 : .131
+function cottage(m: Miniature, masonry: boolean, variant: number, style: IslandArchitecture) {
+  const width = (masonry ? .136 : .125) + (variant % 4) * .005
   const depth = .139
-  const floors = masonry && variant % 2 === 0 ? 2 : 1
+  const floors = masonry && [0, 4, 8].includes(variant) ? 2 : 1
   const height = floors * storey
-  const wall = masonry ? stone : wood
-  const roof = masonry ? '#7a2e22' : '#a3201e'
+  const wall = masonry ? style.masonry : '#d9b98a'
+  const roof = [style.roof, '#96654e', '#657781', style.roof, '#776259'][variant % 5]
   footing(m, width + .014, depth + .014, masonry ? '#988c77' : p.timber)
   m.box(0, height / 2 + .012, 0, width, height, depth, wall)
   const front = depth / 2
-  m.box(-.023, .045, front, .035, .062, .011, p.timber)
+  m.box(-.023, .014 + SETTLEMENT_DOOR / 2, front, .035, SETTLEMENT_DOOR, .011, p.timber)
   framedWindow(m, .033, .054, front + .003)
   m.at(width / 2 + .003, 0, -.01, Math.PI / 2, () => framedWindow(m, 0, .054, 0))
   if (floors === 2) {
@@ -96,60 +96,84 @@ function cottage(m: Miniature, masonry: boolean, variant: number) {
     m.box(0, height + .008, front, width, .007, .012, p.cedar)
   }
   const eave = height + .013
-  const rise = masonry ? .050 : .046
+  const rise = (masonry ? .047 : .041) + .006 * (variant % 3)
   for (let i = 0; i < 5; i++) {
     m.box(0, eave + rise * (i + .5) / 5, 0, width * (1 - (i + .5) / 5), rise / 5 + .001, depth, wall)
   }
   foldedRoof(m, width / 2 + .011, depth + .027, eave, rise, roof)
   m.box(0, eave + rise + .005, 0, .010, .009, depth + .029, '#c07557')
-}
-
-function tower(m: Miniature, floors: number, spire: boolean) {
-  const facade = '#d9cdb4'
-  const glass = '#547d87'
-  const lit = '#f5d45e'
-  const plinth = .012
-  footing(m, .174, .154, '#8f928d')
-  m.box(0, plinth + storey / 2, 0, .172, storey, .152, facade)
-  m.box(0, plinth + .029, .077, .048, .058, .005, ink)
-  m.box(0, plinth + .061, .084, .068, .006, .026, '#7b999a')
-  for (const side of [-1,1]) {
-    m.box(side * .060, plinth + .038, .077, .035, .043, .006, glass)
-  }
-  // Keep a consistent floor spacing across the lobby, main shaft and setbacks.
-  for (let floor = 1; floor < floors; floor++) {
-    const y = plinth + floor * storey
-    const inset = floor >= floors - 2 ? .022 : 0
-    const w = .159 - inset, d = .137 - inset
-    m.box(0, y + storey / 2, 0, w, storey, d, glass)
-    for (const side of [-1, 1]) {
-      for (const [bay, x] of [-.040, 0, .040].entries()) {
-        m.box(x, y + .039, side * d / 2, .028, .038, .004,
-          (floor + bay + floors) % 5 === 0 ? lit : '#9cc8c8')
-      }
-      for (const z of [-.028,.028]) {
-        m.box(side * w / 2, y + .039, z, .004, .038, .028, '#84afb6')
-      }
-      for (const end of [-1,1]) {
-        m.box(side * w / 2, y + storey / 2, end * d / 2, .007, storey, .007, facade)
-      }
+  if (variant === 0 && masonry) {
+    // The lord's stone residence has a projecting stair turret and a steep slate cap.
+    const x = -.062, z = -.050
+    m.part('drum', [x, height / 2 + .027, z], [.042, height + .060, .044], wall)
+    m.part('drum', [x, height + .055, z], [.045, .014, .047], p.limestone)
+    m.part('peak', [x, height + .094, z], [.049, .078, .052], roof)
+    m.box(x, height + .025, z - .041, .011, .027, .006, ink)
+  } else if (masonry && variant === 3) {
+    // A bakehouse with a brick oven on the side and a flue rising from its masonry base.
+    m.box(.077, .028, -.026, .053, .045, .075, '#a77d64')
+    m.part('dome', [.077, .049, -.026], [.035, .034, .039], '#bb8668')
+    m.box(.079, .089, -.031, .016, .065, .020, '#906d5d')
+    m.box(.079, .124, -.031, .022, .007, .026, p.foot)
+  } else if (masonry && (variant === 5 || variant === 8)) {
+    // Cloth awnings and wares distinguish the merchant frontage along the lane.
+    for (let bay = 0; bay < 5; bay++) {
+      const x = (bay - 2) * .027
+      m.part('block', [x, .085, -.085], [.027, .007, .041], bay % 2 ? p.canvas : style.trim, [-.28, 0, 0])
+      m.box(x, .034, -.080, .022, .021, .021, bay % 2 ? p.cedar : p.mustard)
     }
-    m.box(0, y, 0, w + .011, .008, d + .011, facade)
+    for (const x of [-.060, .060]) m.post(x, .045, -.102, .003, .075, p.timber)
+  } else if (variant % 3 === 1) {
+    // Timber gallery on the garden side, visible from the island's front terrace.
+    for (const x of [-.059, .059]) m.post(x, .050, -.100, .004, .086, p.cedar)
+    m.box(0, .017, -.082, .139, .016, .043, p.cedar)
+    m.part('block', [0, .098, -.085], [.148, .009, .047], roof, [-.20, 0, 0])
+    m.box(0, .042, -.099, .124, .006, .006, p.timber)
+  } else {
+    m.at(0, 0, -depth / 2, Math.PI, () => {
+      for (const x of [-.038, .038]) framedWindow(m, x, .054, .002)
+    })
   }
-  const cap = plinth + floors * storey
-  m.box(0, cap, 0, .148, .009, .126, facade)
-  m.box(0, cap + .014, 0, .074, .024, .067, '#839897')
-  m.box(0, cap + .028, 0, .056, .010, .054, p.limestoneLight)
-  if (spire) m.post(0, cap + .068, 0, .004, .078, p.brass)
 }
 
-export function drawSettlementBuilding(m: Miniature, shape: number, variant: number) {
+function tower(m: Miniature, floors: number, variant: number, style: IslandArchitecture, civic = false) {
+  const plinth = .012
+  footing(m, .174, .154, style.masonry)
+  m.box(0, plinth + storey / 2, 0, .172, storey, .152, style.masonry)
+  m.box(0, plinth + SETTLEMENT_DOOR / 2, .077, .035, SETTLEMENT_DOOR, .005, ink)
+  m.box(0, plinth + SETTLEMENT_DOOR + .004, .084, .068, .006, .026, style.trim)
+  for (let i = 1; i < floors; i++) {
+    style.floor(m, plinth + i * storey, i, floors, variant)
+  }
+  const roofY = plinth + floors * storey
+  style.crown(m, roofY, variant)
+  if (civic) {
+    m.box(0, plinth + .007, .082, .076, .014, .016, p.limestoneLight)
+  }
+}
+
+export function drawSettlementBuilding(m: Miniature, shape: number, variant: number, style: IslandArchitecture, rearRow: boolean) {
   switch (shape) {
-    case 0: return tent(m, variant)
-    case 1: return hut(m, variant)
-    case 2: return cottage(m, false, variant)
-    case 3: return cottage(m, true, variant)
-    case 4: return tower(m, 7 + variant % 3, false)
+    case 0: return tent(m, variant, style)
+    case 1: return hut(m, variant, style)
+    case 2: return cottage(m, false, variant, style)
+    case 3:
+      if (variant === 2) return gatehouse(m, style)
+      if (variant === 1) return guildhall(m, style)
+      return cottage(m, true, variant, style)
+    case 4:
+      switch (variant) {
+        case 0: return tower(m, 2, variant, style)
+        case 1: return terraceFlats(m, style, 2, -1)
+        case 2: return workshops(m, style, 3)
+        case 3: return courtyard(m, style, 1, -1)
+        case 4: return terraceFlats(m, style, rearRow ? 3 : 2, 1)
+        case 5: return vaultedHall(m, style, 0)
+        case 6: return courtyard(m, style, 2, 1)
+        case 7: return workshops(m, style, 2)
+        case 8: return cornerBlock(m, style, rearRow ? 3 : 2)
+        default: return vaultedHall(m, style, 1)
+      }
   }
 }
 
@@ -195,7 +219,7 @@ function expeditionTent(m: Miniature) {
   m.part('block',[.023,.226,0],[.046,.021,.003],p.clay,[0,.09,-.06])
 }
 
-export function drawSettlementMarker(m: Miniature, shape: number, phase: number) {
+export function drawSettlementMarker(m: Miniature, shape: number, phase: number, style: IslandArchitecture) {
   if (phase === 3 && (shape === 2 || shape === 3)) {
     footing(m,.037,.037,p.foot)
     m.post(0,.065,0,.007,.116,p.timber)
@@ -208,6 +232,6 @@ export function drawSettlementMarker(m: Miniature, shape: number, phase: number)
     case 1: return quay(m,false)
     case 2: return market(m)
     case 3: return quay(m,true)
-    case 4: return tower(m,11,true)
+    case 4: return tower(m, 3, 1, style, true)
   }
 }

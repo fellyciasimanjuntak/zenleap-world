@@ -54,7 +54,7 @@ function groundGrain(x:number, z:number, phase:number) {
   return (.48*Math.sin(x*7.9+z*5.6+phase)+.3*Math.cos(x*18-z*13+phase)+.22*Math.sin(x*34+z*29))
 }
 
-export function buildCoast(id:string) {
+export function buildCoast(id:string, riverOpen = false) {
   const palette = landscapes[id]
   const seed = saltFor(id), phase=seed%100, tau=2*Math.PI
   const curve = new CatmullRomCurve3(palette.outline.map(([x,z])=>new Vector3(x,0,z)),true,'centripetal')
@@ -84,10 +84,12 @@ export function buildCoast(id:string) {
     const d=radius(a)*r
     return [Math.cos(a)*d, Math.sin(a)*d]
   }
-  function height(x:number,z:number) {
+  function groundHeight(x:number,z:number) {
     const a=Math.atan2(z,x), d=Math.hypot(x,z), coast=radius(a)
     const dx=Math.abs(Math.cos(a)), dz=Math.abs(Math.sin(a))
-    const foundation=Math.min(1.055/(dx||.001),.565/(dz||.001),coast*.88)
+    // A level inland terrace supports the avenue and its two rows of buildings.
+    const shelfDepth = z < 0 ? .86 : .565
+    const foundation=Math.min(1.055/(dx||.001),shelfDepth/(dz||.001),coast*.88)
     const t=Math.max(0,(d-foundation)/(coast-foundation))
     if(t<=0) return .27
     const headland=smooth(Math.cos(a-palette.cliff),-.25,.98)
@@ -103,6 +105,15 @@ export function buildCoast(id:string) {
       elevation-=.33*creek*smooth(z,.57,.72)
     }
     return elevation
+  }
+  function height(x: number, z: number) {
+    const ground = groundHeight(x, z)
+    if (!riverOpen || id !== 'the-earth' || z < .236) return ground
+    // A tidal channel runs beneath the gauge bridge to the open sea. Both share Y=0.
+    const center = .158 + .084 * Math.sin((z - .364) * 6)
+    const width = .048 + .045 * smooth(z, .42, 1.05)
+    const bank = 1 - smooth(Math.abs(x - center), width, width + .067)
+    return MathUtils.lerp(ground, Math.min(ground, -.06), bank * smooth(z, .236, .33))
   }
   const spokes = radii.map((r, index) => {
     const angle = tau * index / segments
@@ -171,14 +182,14 @@ export function terrainGeometry(coast:Coast) {
   return geo
 }
 
-export function stripGeometry(coast:Coast, path:XZ[], widths:number[], surfaceOffset:number, flat=false) {
+export function flatStripGeometry(path:XZ[], widths:number[], surfaceY:number) {
   const pts:number[]=[], ix:number[]=[]
   path.forEach(([x,z],i)=>{
     const before=path[Math.max(i-1,0)], after=path[Math.min(i+1,path.length-1)]
     const dx=after[0]-before[0], dz=after[1]-before[1], length=Math.hypot(dx,dz)||1
     for(const sign of [-1,1]){
       const xx=x+sign*dz/length*widths[i], zz=z-sign*dx/length*widths[i]
-      pts.push(xx,flat?surfaceOffset:Math.max(coast.height(xx,zz),-.005)+surfaceOffset,zz)
+      pts.push(xx,surfaceY,zz)
     }
     if(i) ix.push(i*2-2,i*2-1,i*2, i*2,i*2-1,i*2+1)
   })

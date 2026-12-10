@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useWorld } from '../store/worldStore'
 import { stageFor, stages } from '../data/world'
-import { gwsCourses, nextShipInfo, shipNames, shipTier } from '../data/rules'
+import { gwsCourses, gwsPhaseFromXp, settlementShape, nextShipInfo, shipNames, shipTier } from '../data/rules'
 import { boats, selectDomain, selectLanguage, selectSky, skyNames } from '../data/objects'
-import { landmarkStages } from './Landmarks'
+import { STOREY_METRES } from './landmarks/buildingScale'
+import { landmarkHeightMetres, landmarkStages } from './Landmarks'
 
 function Slider({label,value,max=100,min=0,onChange}:{label:string;value:number;max?:number;min?:number;onChange:(v:number)=>void}) {
   return <label className="slider"><span>{label}</span><output>{value}</output>
@@ -36,9 +37,12 @@ function Inspect({close}:{close:()=>void}){
     <div className="stage-line"><span>{ship?ship.proficiency:'Level '+level}</span><span>Stage {ship?stage+1:stage} / {ship?6:9}</span></div>
     <div className="ticks" aria-hidden="true">{stages.map((n,i)=><i key={n} className={i<=stage?'on':''}/>)}</div>
     {series&&<h3>{series[Math.min(stage,series.length-1)]}</h3>}
+    {domain && <p className="next">Tinggi dari tanah ≈ {landmarkHeightMetres(domain.id, stage).toLocaleString('id-ID', {maximumFractionDigits: 1})} m
+      {!domain.locked && settlementShape(level) >= 2 && gwsPhaseFromXp(w.gwsXp) > 0 && <> · Permukiman {STOREY_METRES} m per lantai</>}
+    </p>}
     <Slider label={ship?'Simulate vessel tier':'Simulate level'} value={value} min={ship?1:0} max={ship?6:100} onChange={change}/>
     {ship&&<p className="next">Next · {nextShipInfo(ship).nextStep} · {shipNames[nextShipInfo(ship).nextTier-1]}{nextShipInfo(ship).sameTier?' · masih tier yang sama':''}</p>}
-    {!ship&&series&&stage<9&&<p className="next">Next · {series[Math.min(stage+1,series.length-1)]} (level {stages[stage+1]})</p>}
+    {!ship&&series&&stage<series.length-1&&<p className="next">Next · {series[Math.min(stage+1,series.length-1)]} (level {stages[stage+1]})</p>}
     {!series&&<p className="next">{s.description}</p>}
   </motion.aside>
 }

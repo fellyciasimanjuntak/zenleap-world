@@ -1,8 +1,10 @@
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry,
-  Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix3, Matrix4, Quaternion,
+  Euler, ExtrudeGeometry, Shape, Float32BufferAttribute, IcosahedronGeometry, Matrix3, Matrix4, Quaternion,
   SphereGeometry, TorusGeometry, Vector3,
 } from 'three'
+
+import { LANDMARK_DOOR } from './buildingScale'
 
 export type XYZ = [number, number, number]
 const origin: XYZ = [0, 0, 0]
@@ -42,9 +44,9 @@ export class Miniature {
   private indices: number[] = []
   private world = new Matrix4()
 
-  at(x: number, y: number, z: number, yaw: number, draw: () => void, scale = 1) {
+  at(x: number, y: number, z: number, yaw: number, draw: () => void, scale: number | XYZ = 1) {
     const previous = this.world
-    const local = new Matrix4().makeRotationY(yaw).scale(new Vector3(scale, scale, scale))
+    const local = new Matrix4().makeRotationY(yaw).scale(typeof scale === 'number' ? new Vector3().setScalar(scale) : new Vector3(...scale))
     this.world = previous.clone().multiply(local.setPosition(x, y, z))
     draw()
     this.world = previous
@@ -55,6 +57,16 @@ export class Miniature {
       new Vector3(...pos), new Quaternion().setFromEuler(new Euler(...rotation)), new Vector3(...scale),
     )
     this.bake(parts[part], transform, paint)
+  }
+
+  relief(outline: [number, number][], depth: number, paint: string) {
+    const shape = new Shape()
+    shape.moveTo(...outline[0])
+    for (const point of outline.slice(1)) shape.lineTo(...point)
+    shape.closePath()
+    const solid = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: .0015, bevelThickness: .0015, bevelSegments: 2 })
+    this.bake(solid, new Matrix4(), paint)
+    solid.dispose()
   }
 
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: string) {
@@ -158,7 +170,7 @@ export function house(m: Miniature, w = .42, d = .29, h = .24, roof = p.tile, wa
   for (const x of [-w / 2, w / 2]) {
     for (const z of [-d / 2, d / 2]) m.box(x, .05 + h / 2, z, .022, h, .022, p.timber)
   }
-  m.box(0, .125, d / 2 + .009, .073, .16, .018, p.timber)
+  m.box(0, .045 + LANDMARK_DOOR / 2, d / 2 + .009, .063, LANDMARK_DOOR, .018, p.timber)
   m.box(0, .045, d / 2 + .042, .117, .029, .072, p.masonry)
   for (const side of [-1, 1]) {
     m.at(side * w * .30, 0, 0, 0, () => windows(m, .1, h * .68 + .04, d / 2, 1))

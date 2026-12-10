@@ -32,16 +32,25 @@ function roadMesh({coast, roads, shape}: Props) {
   for(const road of roads) {
     const {points,widths}=road
     if(points.length<2)continue
-    for(const [factor,lift,tint] of [[1,.003,edge],[.79,.0048,pavement]] as const) {
-      let previous=0
+    for(const [factor,lift,tint] of [[1,.004,edge],[.79,.006,pavement]] as const) {
+      // A wide quad can cut through a convex bank even when both curbs are
+      // at ground height. Sample across the carriageway as well as along it.
+      const slices = 6
+      let previous = 0
       points.forEach(([x,z],i)=>{
         const a=points[Math.max(0,i-1)], b=points[Math.min(i+1,points.length-1)]
         const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz)||1
         const w=widths[i]*factor
-        const left=vertex(x+dz/len*w,z-dx/len*w,lift,tint)
-        const right=vertex(x-dz/len*w,z+dx/len*w,lift,tint)
-        if(i)faces.push(previous,previous+1,left,left,previous+1,right)
-        previous=left
+        const start = positions.length / 3
+        for (let col = 0; col <= slices; col++) {
+          const offset = w * (1 - 2 * col / slices)
+          vertex(x + dz / len * offset, z - dx / len * offset, lift, tint)
+          if (i && col) {
+            const a = previous + col - 1, b = start + col - 1
+            faces.push(a, a + 1, b, b, a + 1, b + 1)
+          }
+        }
+        previous = start
       })
       for(const i of [0,points.length-1])cap(...points[i],widths[i]*factor,lift,tint)
     }
@@ -54,7 +63,7 @@ function roadMesh({coast, roads, shape}: Props) {
       progress+=len
       if(progress<.11 || Math.min(widths[i],widths[i+1])<.026 || len<.01)continue
       progress=0
-      const x=dz/len*.0022,z=-dx/len*.0022,y=.0064
+      const x=dz/len*.0022,z=-dx/len*.0022,y=.008
       const l=vertex(a[0]+x,a[1]+z,y,paint),r=vertex(a[0]-x,a[1]-z,y,paint)
       const l2=vertex(b[0]+x,b[1]+z,y,paint),r2=vertex(b[0]-x,b[1]-z,y,paint)
       faces.push(l,r,l2,l2,r,r2)
@@ -68,7 +77,7 @@ function roadMesh({coast, roads, shape}: Props) {
   return geometry
 }
 
-export function SettlementRoads({coast,roads,shape}:Props) {
+export function SettlementStreets({coast,roads,shape}:Props) {
   const geometry=useMemo(()=>roadMesh({coast,roads,shape}),[coast,roads,shape])
   useEffect(()=>()=>geometry.dispose(),[geometry])
   if(!roads.length)return null

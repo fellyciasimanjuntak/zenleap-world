@@ -1,4 +1,5 @@
 import { house, Miniature, p, rock, rotunda, stoneBase, type XYZ } from './miniature'
+import { LANDMARK_DOOR } from './buildingScale'
 import type { Unlock } from './civilizations'
 
 function boardwalk(m: Miniature, length: number, width: number) {
@@ -34,7 +35,11 @@ export const earth: Unlock[] = [
   {name:'River gauge and footbridge', build(m) {
     m.at(.208,0,.17,-.36,() => {
       boardwalk(m,.412,.116)
-      m.post(.174,.205,-.075,.015,.405,p.limestoneLight)
+      // Piles reach the tidal bed below the raised deck.
+      for (const x of [-.18, 0, .18]) for (const z of [-.047, .047]) {
+        m.post(x,-.174,z,.010,.506,p.timber)
+      }
+      m.post(.174,.008,-.075,.015,.800,p.limestoneLight)
       for(let i=0;i<6;i++) m.box(.176,.12+i*.043,-.063,.027,.009,.012,p.clay)
     })
   }},
@@ -157,7 +162,7 @@ export const ecology: Unlock[] = [
     m.at(.38,0,-.18,-.385,() => boardwalk(m,.26,.106))
   }},
   {name:'Botanical conservatory', build(m) {
-    m.at(-.675,0,.223,.25,() => {
+    m.at(-.845,0,.28,.25,() => {
       stoneBase(m,.342,.224)
       m.box(0,.147,0,.335,.175,.212,p.glass)
       m.part('dome',[0,.233,0],[.194,.145,.136],p.glassLight)
@@ -165,7 +170,7 @@ export const ecology: Unlock[] = [
         m.box(-.153+i*.077,.146,.109,.013,.181,.014,p.chalk)
       }
       m.box(0,.23,0,.372,.024,.245,p.patina)
-      m.box(0,.148,.119,.06,.128,.016,p.patina)
+      m.box(0,.062 + LANDMARK_DOOR / 2,.119,.06,LANDMARK_DOOR,.016,p.patina)
     })
   }},
 ]
