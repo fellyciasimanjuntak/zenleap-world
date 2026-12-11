@@ -126,10 +126,25 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
 
       if (index !== lastIndexRef.current) {
         const prev = feed[lastIndexRef.current]
-        if (pendingSessionResult && prev?.kind === 'answer-result' && index > lastIndexRef.current) {
-          lastIndexRef.current = index
-          setFeedIndex(activeSubject, index)
-          openSessionResult()
+        if (prev?.kind === 'answer-result' && index > lastIndexRef.current) {
+          const from = lastIndexRef.current
+          if (pendingSessionResult) {
+            lastIndexRef.current = index
+            setFeedIndex(activeSubject, index)
+            openSessionResult()
+            return
+          }
+          let nextQ = from + 1
+          for (let i = from + 1; i < feed.length; i += 1) {
+            if (feed[i]?.kind === 'question') {
+              nextQ = i
+              break
+            }
+          }
+          lastIndexRef.current = nextQ
+          setFeedIndex(activeSubject, nextQ)
+          const child = node.children[nextQ] as HTMLElement | undefined
+          child?.scrollIntoView({ behavior: 'auto', block: 'start' })
           return
         }
         lastIndexRef.current = index
@@ -168,6 +183,22 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
       behavior: settings.reducedMotion ? 'auto' : 'smooth',
       block: 'start',
     })
+  }
+
+  // changed by Cursor: from answer-result, jump straight to next practice question
+  function nextPracticeIndex(fromIndex: number) {
+    for (let i = fromIndex + 1; i < feed.length; i += 1) {
+      if (feed[i]?.kind === 'question') return i
+    }
+    return Math.min(fromIndex + 1, feed.length - 1)
+  }
+
+  function continueFromResult(fromIndex = feedIndex) {
+    if (pendingSessionResult) {
+      openSessionResult()
+      return
+    }
+    scrollToIndex(nextPracticeIndex(fromIndex))
   }
 
   function afterAnswer(questionId: string) {
@@ -221,9 +252,8 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
       if (questionLocked) return
-      const prevItem = feed[feedIndex]
-      if (pendingSessionResult && prevItem?.kind === 'answer-result') {
-        openSessionResult()
+      if (feed[feedIndex]?.kind === 'answer-result') {
+        continueFromResult(feedIndex)
         return
       }
       scrollToIndex(feedIndex + 1)
@@ -308,6 +338,10 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                       question={question}
                       answer={answers[question.id]}
                       combo={combo}
+                      onNext={() => {
+                        const idx = feed.findIndex(f => f.id === item.id)
+                        continueFromResult(idx >= 0 ? idx : feedIndex)
+                      }}
                     />
                   )
                 })()}

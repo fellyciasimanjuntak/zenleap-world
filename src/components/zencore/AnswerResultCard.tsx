@@ -1,14 +1,16 @@
-// changed by Cursor: explanation lives on the next full-screen page after answering
+// changed by Cursor: celebration result page (NAILED IT) → next practice
 import type { AnswerRecord, Question } from '../../data/zencore/types'
 
 export function AnswerResultCard({
   question,
   answer,
   combo,
+  onNext,
 }: {
   question: Question
   answer?: AnswerRecord
   combo: number
+  onNext?: () => void
 }) {
   if (!answer) {
     return (
@@ -22,57 +24,65 @@ export function AnswerResultCard({
 
   if (answer.skipped) {
     return (
-      <section className="zc-answer-result is-skipped">
-        <p className="zc-kicker">Skipped</p>
-        <h2>No mastery credit</h2>
-        <p>{question.explanation}</p>
-        <p className="zc-feedback__hint">Swipe up for the next card</p>
+      <section className="zc-answer-result zc-answer-result--celebrate is-skipped">
+        <div className="zc-celebrate__burst" aria-hidden="true" />
+        <div className="zc-celebrate__hero">
+          <div className="zc-celebrate__mark" aria-hidden="true">
+            —
+          </div>
+          <h2 className="zc-celebrate__title">SKIPPED.</h2>
+          <p className="zc-celebrate__xp">No XP this round</p>
+        </div>
+        <button type="button" className="zc-celebrate__cta" onClick={onNext}>
+          NEXT QUESTION <span aria-hidden="true">→</span>
+        </button>
       </section>
     )
   }
 
   const correct = answer.correct
+  const xpShown = correct && answer.rewarded ? question.xp : correct ? 0 : 0
+  const comboShown = correct ? Math.max(combo, 1) : 0
+
   return (
-    <section className={`zc-answer-result ${correct ? 'is-correct' : 'is-incorrect'}`}>
-      <p className="zc-kicker">{correct ? 'Correct' : 'Not quite'}</p>
-      <div className="zc-answer-result__badges">
-        {correct && answer.rewarded && <span className="zc-feedback__xp">+{question.xp} XP</span>}
-        {correct && combo > 0 && <span className="zc-feedback__combo">Combo ×{combo}</span>}
-        {correct && !answer.rewarded && <span className="zc-feedback__xp">Already counted</span>}
-      </div>
-      <h2>{question.prompt}</h2>
+    <section
+      className={`zc-answer-result zc-answer-result--celebrate ${correct ? 'is-correct' : 'is-incorrect'}`}
+    >
+      <div className="zc-celebrate__burst" aria-hidden="true" />
 
-      {question.type !== 'numeric' && question.options && (
-        <div className="zc-options zc-options--readonly">
-          {question.options.map(option => {
-            const selected = answer.selectedOptionIds?.includes(option.id)
-            const isCorrectChoice = question.correctOptionIds?.includes(option.id)
-            let state = ''
-            if (isCorrectChoice) state = 'is-correct'
-            else if (selected) state = 'is-wrong'
-            return (
-              <div key={option.id} className={`zc-option ${state}`}>
-                <span className="zc-option__mark" aria-hidden="true">
-                  {isCorrectChoice ? '●' : selected ? '×' : '○'}
-                </span>
-                {option.label}
-              </div>
-            )
-          })}
+      {correct && comboShown > 0 && (
+        <div className="zc-celebrate__combo-pill">
+          <i className="zc-celebrate__flame" aria-hidden="true" />
+          {comboShown}x COMBO
         </div>
       )}
 
-      {question.type === 'numeric' && (
-        <div className="zc-numeric-result">
-          <span>Your answer: {answer.numericAnswer ?? '—'}</span>
-          <strong>Correct: {question.correctNumber}</strong>
+      <div className="zc-celebrate__hero">
+        <div className="zc-celebrate__mark" aria-hidden="true">
+          {correct ? '✓' : '×'}
         </div>
-      )}
-
-      <div className={`zc-feedback ${correct ? 'is-correct' : 'is-incorrect'}`}>
-        <p>{question.explanation}</p>
-        <p className="zc-feedback__hint">Swipe up for the next card</p>
+        <h2 className="zc-celebrate__title">{correct ? 'NAILED IT.' : 'NOT QUITE.'}</h2>
+        <p className="zc-celebrate__xp">
+          {correct ? (answer.rewarded ? `+${question.xp} XP` : 'Already counted') : 'Keep going'}
+        </p>
       </div>
+
+      <div className="zc-celebrate__stats">
+        <article>
+          <span className="zc-celebrate__stat-icon is-bars" aria-hidden="true" />
+          <strong>{correct ? `${comboShown}x` : '—'}</strong>
+          <em>Combo</em>
+        </article>
+        <article>
+          <span className="zc-celebrate__stat-icon is-bolt" aria-hidden="true" />
+          <strong>{correct && answer.rewarded ? `+${xpShown}` : '+0'}</strong>
+          <em>XP earned</em>
+        </article>
+      </div>
+
+      <button type="button" className="zc-celebrate__cta" onClick={onNext}>
+        NEXT QUESTION <span aria-hidden="true">→</span>
+      </button>
     </section>
   )
 }
