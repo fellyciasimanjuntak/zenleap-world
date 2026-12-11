@@ -1334,182 +1334,251 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   font-family: var(--font-display);
   font-size: 15px;
 }
+/* changed by Cursor: closer Brilliant path nodes — zigzag discs, white plate, floating gems */
 .zc-brilliant-skills {
   list-style: none;
   margin: 0;
-  padding: 8px 0 12px;
+  padding: 16px 0 20px;
   display: grid;
-  gap: 42px;
+  gap: 52px;
   position: relative;
 }
 .zc-brilliant-skills::before {
   content: '';
   position: absolute;
   left: 50%;
-  top: 36px;
-  bottom: 36px;
-  width: 6px;
+  top: 48px;
+  bottom: 48px;
+  width: 5px;
   transform: translateX(-50%);
   border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--zc-primary) 70%, #3a4a8a),
-    color-mix(in srgb, var(--zc-primary) 35%, #1a2438)
-  );
-  box-shadow: inset 0 0 0 1px #ffffff14;
+  background: linear-gradient(180deg, #4d6dff, #2a3a78 55%, #1a2238);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  opacity: 0.85;
 }
 .zc-brilliant-skills li {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   position: relative;
   z-index: 1;
-  min-height: 96px;
+  min-height: 108px;
 }
-.zc-brilliant-skills li.side-left .zc-skill-bubble { grid-column: 2; }
+.zc-brilliant-skills li.side-left .zc-skill-bubble {
+  grid-column: 1;
+  justify-self: end;
+  transform: translateX(18px);
+}
 .zc-brilliant-skills li.side-left .zc-skill-bubble__title {
-  grid-column: 3;
+  grid-column: 2;
   text-align: left;
+  padding-left: 6px;
 }
-.zc-brilliant-skills li.side-right .zc-skill-bubble { grid-column: 2; }
+.zc-brilliant-skills li.side-right .zc-skill-bubble {
+  grid-column: 2;
+  justify-self: start;
+  transform: translateX(-18px);
+}
 .zc-brilliant-skills li.side-right .zc-skill-bubble__title {
   grid-column: 1;
+  grid-row: 1;
   text-align: right;
+  padding-right: 6px;
 }
 .zc-skill-bubble {
   position: relative;
-  width: 88px;
-  height: 88px;
+  width: 92px;
+  height: 100px;
   border: 0;
   background: transparent;
   display: grid;
   place-items: center;
-  justify-self: center;
   isolation: isolate;
+  padding: 0;
 }
-.zc-skill-bubble__glow {
+.zc-skill-bubble__aura {
   position: absolute;
-  inset: 8px;
+  top: 8px;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--zc-primary) 55%, transparent), transparent 70%);
-  filter: blur(8px);
-  opacity: 0.55;
+  background: radial-gradient(circle, #7dffa688, transparent 70%);
+  filter: blur(10px);
+  opacity: 0;
   z-index: 0;
+  pointer-events: none;
+}
+.zc-skill-bubble.is-todo .zc-skill-bubble__aura,
+.zc-skill-bubble.is-locked .zc-skill-bubble__aura {
+  opacity: 0.75;
+}
+.zc-skill-bubble.is-selected .zc-skill-bubble__aura {
+  opacity: 1;
+  background: radial-gradient(circle, #ffffffaa, #7dffa655 40%, transparent 72%);
 }
 .zc-skill-bubble__gem {
   position: absolute;
-  top: -2px;
+  top: 2px;
   left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  width: 34px;
+  z-index: 4;
+  width: 38px;
   height: 34px;
-  border-radius: 10px;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
-  font-size: 16px;
-  color: #10141f;
-  background: linear-gradient(160deg, #7dffa6, #2fbf6a 55%, #1a8f4d);
-  box-shadow:
-    0 8px 16px #0008,
-    inset 0 1px 0 #ffffff88;
-  animation: zc-gem-float 2.4s ease-in-out infinite;
+  animation: zc-gem-float 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 12px #0009);
 }
-.zc-brilliant-skills li:nth-child(3n) .zc-skill-bubble__gem {
-  background: linear-gradient(160deg, #ffb0d2, #ff6a9a 55%, #d13f74);
-  border-radius: 12px;
+.zc-skill-bubble__gem i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  background:
+    linear-gradient(145deg, #b6ffd0 0%, #3ee07a 42%, #1a9a4d 100%);
+  clip-path: polygon(50% 0%, 92% 28%, 78% 100%, 22% 100%, 8% 28%);
+  box-shadow: inset 0 2px 0 #ffffff77;
 }
-.zc-brilliant-skills li:nth-child(3n + 2) .zc-skill-bubble__gem {
-  background: linear-gradient(160deg, #9ad7ff, #4f8dff 55%, #2f5fd4);
-  border-radius: 50% 50% 12px 12px;
+.zc-skill-bubble__gem.gem-1 i {
+  width: 30px;
+  height: 24px;
+  border-radius: 8px;
+  clip-path: none;
+  background: linear-gradient(160deg, #ffc2dc, #ff5f94 55%, #c83268);
+}
+.zc-skill-bubble__gem.gem-2 i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 10px 10px;
+  clip-path: none;
+  background: linear-gradient(160deg, #b7e2ff, #4f8dff 55%, #2a55c8);
+}
+.zc-skill-bubble.is-locked .zc-skill-bubble__gem {
+  opacity: 0.92;
+  filter: drop-shadow(0 8px 10px #0008) saturate(0.85);
+}
+.zc-skill-bubble.is-locked .zc-skill-bubble__aura {
+  background: radial-gradient(circle, #ff8eb888, transparent 70%);
 }
 @keyframes zc-gem-float {
   0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-4px); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+.zc-skill-bubble__plate {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  z-index: 3;
+  width: 58px;
+  height: 58px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #e8ecff 55%, #cfd6ff);
+  box-shadow:
+    0 0 0 3px #ffffffee,
+    0 0 22px #9bb4ffaa,
+    0 8px 16px #0006;
 }
 .zc-skill-bubble__disc {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
   z-index: 2;
-  width: 72px;
-  height: 56px;
-  margin-top: 18px;
-  border-radius: 999px;
+  width: 70px;
+  height: 70px;
+  transform: translateX(-50%);
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--zc-primary) 72%, #7aa0ff) 0%,
-    color-mix(in srgb, var(--zc-primary) 35%, #3d5ef0) 48%,
-    color-mix(in srgb, var(--zc-primary) 20%, #2a48c8) 100%
-  );
+  background:
+    radial-gradient(circle at 35% 28%, #7ea0ff 0%, #4568f5 42%, #2f49d0 78%, #243aa8 100%);
   box-shadow:
-    0 10px 0 color-mix(in srgb, var(--zc-primary) 25%, #1a2f8a),
-    0 16px 22px #0007,
-    inset 0 2px 0 #ffffff55,
-    inset 0 -3px 0 #0003;
+    0 11px 0 #1a2f8a,
+    0 16px 22px #0008,
+    inset 0 3px 0 #ffffff55,
+    inset 0 -6px 10px #0004;
 }
 .zc-skill-bubble__face {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-weight: 900;
-  font-size: 16px;
+  font-size: 15px;
   color: #fff;
-  text-shadow: 0 1px 0 #0006;
+  opacity: 0;
+  border: 2px solid transparent;
 }
-.zc-skill-bubble.is-todo .zc-skill-bubble__face { opacity: 0; }
+.zc-skill-bubble.is-done .zc-skill-bubble__face {
+  opacity: 1;
+  border-color: #ffffffcc;
+  background: #4568f5;
+  box-shadow: inset 0 1px 0 #ffffff44;
+}
 .zc-skill-bubble.is-done .zc-skill-bubble__disc {
-  background: linear-gradient(180deg, #6a86ff 0%, #4564f2 50%, #334fd0 100%);
+  background:
+    radial-gradient(circle at 35% 28%, #7ea0ff 0%, #4568f5 45%, #334fd0 100%);
 }
-.zc-skill-bubble.is-done .zc-skill-bubble__gem { display: none; }
+.zc-skill-bubble.is-done .zc-skill-bubble__gem,
+.zc-skill-bubble.is-done .zc-skill-bubble__plate,
+.zc-skill-bubble.is-done .zc-skill-bubble__aura {
+  display: none;
+}
 .zc-skill-bubble.is-selected .zc-skill-bubble__disc {
   box-shadow:
-    0 0 0 5px #fff,
-    0 0 0 10px color-mix(in srgb, var(--zc-primary) 55%, #4f7cff),
-    0 10px 0 #1a2f8a,
-    0 18px 28px #0009,
-    inset 0 2px 0 #ffffff66;
+    0 11px 0 #1a2f8a,
+    0 18px 26px #0009,
+    inset 0 3px 0 #ffffff66,
+    inset 0 -6px 10px #0004;
 }
-.zc-skill-bubble.is-selected .zc-skill-bubble__glow { opacity: 0.95; }
 .zc-skill-bubble.is-locked .zc-skill-bubble__disc {
-  background: linear-gradient(180deg, #3a3d4a, #262833);
-  box-shadow: 0 8px 0 #15161c, 0 12px 18px #0006, inset 0 1px 0 #ffffff22;
+  background:
+    radial-gradient(circle at 35% 28%, #4a4e5c 0%, #2f323d 55%, #1f2128 100%);
+  box-shadow:
+    0 11px 0 #12141a,
+    0 14px 18px #0007,
+    inset 0 2px 0 #ffffff22,
+    inset 0 -5px 8px #0005;
 }
-.zc-skill-bubble.is-locked .zc-skill-bubble__glow,
-.zc-skill-bubble.is-locked .zc-skill-bubble__gem { display: none; }
-.zc-skill-bubble.is-locked .zc-skill-bubble__face {
+.zc-skill-bubble:disabled {
+  cursor: default;
   opacity: 1;
-  font-size: 12px;
-  color: #9a9aad;
 }
 .zc-skill-bubble__title {
-  font-size: 14px;
-  font-weight: 750;
+  font-size: 15px;
+  font-weight: 650;
   line-height: 1.25;
-  color: var(--zc-text);
-  text-shadow: 0 1px 8px #0008;
+  color: #d7dbe8;
+  text-shadow: 0 1px 8px #000a;
 }
 .zc-practice-sheet {
   position: sticky;
   bottom: 0;
   margin-top: 8px;
-  padding: 16px 16px calc(16px + var(--zc-safe-bottom));
-  border-radius: 24px 24px 0 0;
-  border: 1px solid #ffffff14;
+  padding: 18px 16px calc(16px + var(--zc-safe-bottom));
+  border-radius: 28px 28px 0 0;
+  border: 1px solid #ffffff12;
   border-bottom: 0;
-  background: linear-gradient(180deg, #2a2d36, #1c1e26);
-  box-shadow: 0 -16px 40px #000a;
+  background: #1a1c24;
+  box-shadow: 0 -18px 40px #000b;
   display: grid;
-  gap: 12px;
+  gap: 14px;
   z-index: 5;
 }
+.zc-practice-sheet__head {
+  text-align: center;
+}
+.zc-practice-sheet__head .zc-kicker {
+  display: none;
+}
 .zc-practice-sheet__head h2 {
-  margin: 4px 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 24px;
+  font-weight: 800;
 }
 .zc-practice-progress {
   display: grid;
@@ -1520,9 +1589,9 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   color: var(--zc-text-secondary);
 }
 .zc-practice-progress__track {
-  height: 10px;
+  height: 8px;
   border-radius: 999px;
-  background: #12141b;
+  background: #0e1016;
   overflow: hidden;
   box-shadow: inset 0 1px 2px #0008;
 }
@@ -1539,14 +1608,33 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   align-items: center;
 }
 .zc-practice-cta {
+  position: relative;
   width: 100%;
   border-radius: 999px !important;
-  padding: 15px 16px !important;
-  font-size: 16px !important;
-  background: linear-gradient(180deg, #5b7cff, #3d5ef0) !important;
+  padding: 16px 16px !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  background:
+    linear-gradient(180deg, #6a88ff 0%, #4568f5 48%, #3554e0 100%) !important;
   border: 0 !important;
   color: #fff !important;
-  box-shadow: 0 6px 0 #243ea8, 0 10px 18px #0006 !important;
+  box-shadow:
+    0 7px 0 #243ea8,
+    0 12px 20px #0007,
+    inset 0 1px 0 #ffffff55 !important;
+  overflow: hidden;
+}
+.zc-practice-cta::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: 8%;
+  width: 42%;
+  height: 140%;
+  background: linear-gradient(110deg, transparent 30%, #ffffff33 48%, transparent 62%);
+  transform: rotate(12deg);
+  pointer-events: none;
 }
 .zc-practice-refresh {
   width: 52px;
@@ -1555,6 +1643,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   border: 1px solid #ffffff18;
   background: #12141b;
   font-size: 18px;
+  color: #e8ecf8;
   box-shadow: inset 0 1px 0 #ffffff14;
 }
 .zc-path-scroll {

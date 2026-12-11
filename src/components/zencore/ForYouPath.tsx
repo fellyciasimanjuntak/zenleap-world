@@ -96,7 +96,6 @@ export function ForYouPath({
                 const selected = safeSelected?.id === skill.id
                 const complete = done.pct >= 100
                 const side = i % 2 === 0 ? 'left' : 'right'
-                const gem = ['◆', '●', '▲'][i % 3]
                 return (
                   <li key={skill.id} className={`side-${side}`}>
                     <button
@@ -106,15 +105,19 @@ export function ForYouPath({
                       onClick={() => unlocked && setSelectedSkillId(skill.id)}
                       aria-pressed={selected}
                     >
-                      <span className="zc-skill-bubble__glow" aria-hidden="true" />
-                      {!complete && unlocked && (
-                        <span className="zc-skill-bubble__gem" aria-hidden="true">
-                          {gem}
+                      {/* changed by Cursor: Brilliant node stack — glow, gem, white plate, thick disc */}
+                      <span className="zc-skill-bubble__aura" aria-hidden="true" />
+                      {!complete && (
+                        <span className={`zc-skill-bubble__gem gem-${i % 3}`} aria-hidden="true">
+                          <i />
                         </span>
+                      )}
+                      {selected && !complete && (
+                        <span className="zc-skill-bubble__plate" aria-hidden="true" />
                       )}
                       <span className="zc-skill-bubble__disc">
                         <span className="zc-skill-bubble__face">
-                          {complete ? '✓' : unlocked ? '' : '🔒'}
+                          {complete ? '✓' : ''}
                         </span>
                       </span>
                     </button>
