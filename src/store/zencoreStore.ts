@@ -80,11 +80,27 @@ type ZenCoreStore = Persisted & {
   resetProgress: () => void
 }
 
-// changed by Cursor: insert after the question (no per-answer result page)
+// changed by Cursor: artifacts after question; checkpoint sits right before next question
 function spliceAfterAnswerResult(feed: FeedItem[], questionId: string, item: FeedItem): FeedItem[] {
   if (feed.some(f => f.id === item.id)) return feed
   const questionIdx = feed.findIndex(f => f.kind === 'question' && f.questionId === questionId)
   if (questionIdx < 0) return feed
+
+  // NAILED IT route: … → checkpoint → next question (scroll straight into practice)
+  if (item.kind === 'checkpoint-result') {
+    let nextQuestionAt = -1
+    for (let i = questionIdx + 1; i < feed.length; i++) {
+      if (feed[i].kind === 'question') {
+        nextQuestionAt = i
+        break
+      }
+    }
+    const insertAt = nextQuestionAt >= 0 ? nextQuestionAt : feed.length
+    const next = [...feed]
+    next.splice(insertAt, 0, item)
+    return next
+  }
+
   let insertAt = questionIdx + 1
   // Keep artifacts immediately after the answered question, before curiosity / next question.
   while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') {
