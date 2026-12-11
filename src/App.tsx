@@ -1,64 +1,132 @@
-import { useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { AdaptiveDpr } from '@react-three/drei'
-import { PCFSoftShadowMap } from 'three'
+// changed by Cursor: ZenCore shell with subject themes, session result, notices, floating tools
+import { useEffect, useState } from 'react'
+import { ThemeProvider } from './theme/ThemeProvider'
+import { useZenCore } from './store/zencoreStore'
+import { getWorldDiscovery } from './data/zencore/worldArtifacts'
+import { BottomNavigation, type AppTab } from './components/zencore/BottomNavigation'
+import { BrainFeed } from './components/zencore/BrainFeed'
+import { ArtifactCollection } from './components/zencore/ArtifactCollection'
+import { UserProfile } from './components/zencore/UserProfile'
+import { WorldScreen } from './components/zencore/WorldScreen'
+import { SessionResult } from './components/zencore/SessionResult'
+import { ArtifactNoticeToast } from './components/zencore/ArtifactNotice'
+import { FloatingDevTools } from './components/zencore/FloatingDevTools'
 import { useWorld } from './store/worldStore'
-import { Island } from './components/Islands'
-import { Ship } from './components/Fleet'
-import { Ocean } from './components/Ocean'
-import { Heavens } from './components/Heavens'
-import { WorldCamera } from './components/WorldCamera'
-import { WorldHUD } from './components/WorldHUD'
-import { ProfileOverview } from './components/ProfileOverview'
+import { selectDomain } from './data/objects'
 import './style.css'
 
-function Archipelago(){
-  const domains=useWorld(s=>s.domains), languages=useWorld(s=>s.languages)
-  const math=useWorld(s=>s.math), night=useWorld(s=>s.night)
-  return <>
-    <hemisphereLight args={['#edf5ff','#b8a993',night?.96:1.75]}/>
-    <directionalLight position={[-5,9,5]} intensity={(night?.67:1.62)+math*.007}
-      color="#fff0d6" castShadow shadow-mapSize={[2048,2048]} shadow-normalBias={.009}
-      shadow-bias={-.00015} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={6.8} shadow-camera-bottom={-6.8}/>
-    <directionalLight position={[4,5,-5]} intensity={night?.65:1.02} color="#b6d9ff"/>
-    <Ocean/><Heavens/>
-    {domains.map(d=><Island key={d.id} d={d}/>)}
-    {languages.map(l=><Ship key={l.id} l={l}/>)}
-  </>
-}
-export default function App(){
-  const [cameraReset,resetCamera]=useState(0)
-  const [full,setFull]=useState(false)
-  const [developer,setDeveloper]=useState(false)
-  const viewport=useRef<HTMLDivElement>(null)
-  useEffect(()=>{
-    const update=()=>setFull(document.fullscreenElement===viewport.current)
-    document.addEventListener('fullscreenchange',update)
-    return ()=>document.removeEventListener('fullscreenchange',update)
-  },[])
-  function overview(){useWorld.getState().set({selected:null}); resetCamera(n=>n+1)}
-  function toggleFullscreen(){
-    if(full || document.fullscreenElement) {
-      void document.exitFullscreen()
-      setFull(false)
-      return
-    }
-    setFull(true)
-    void viewport.current?.requestFullscreen?.().catch(()=>undefined)
+export default function App() {
+  const [tab, setTab] = useState<AppTab>('feed')
+  const [inspectDiscoveryId, setInspectDiscoveryId] = useState<string | null>(null)
+  const themeId = useZenCore(s => s.settings.themeId)
+  const updateSettings = useZenCore(s => s.updateSettings)
+  const hydrate = useZenCore(s => s.hydrate)
+  const reducedMotion = useZenCore(s => s.settings.reducedMotion)
+  const unlockedArtifactIds = useZenCore(s => s.unlockedArtifactIds)
+  const savedFactIds = useZenCore(s => s.savedFactIds)
+  const activeSubject = useZenCore(s => s.activeSubject)
+  const showSessionResult = useZenCore(s => s.showSessionResult)
+  const openSessionResult = useZenCore(s => s.openSessionResult)
+  const closeSessionResult = useZenCore(s => s.closeSessionResult)
+  const notice = useZenCore(s => s.notice)
+  const dismissNotice = useZenCore(s => s.dismissNotice)
+  const session = useZenCore(s => s.session)
+  const setFeedIndex = useZenCore(s => s.setFeedIndex)
+  const ensureFeed = useZenCore(s => s.ensureFeed)
+
+  useEffect(() => {
+    hydrate()
+  }, [hydrate])
+
+  useEffect(() => {
+    document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false'
+  }, [reducedMotion])
+
+  function reviewMistakes() {
+    closeSessionResult(true)
+    setTab('feed')
+    const feed = ensureFeed(activeSubject)
+    const mistakeQ = session.incorrectIds[0]
+    if (!mistakeQ) return
+    const idx = feed.findIndex(item => item.kind === 'question' && item.questionId === mistakeQ)
+    if (idx >= 0) setFeedIndex(activeSubject, idx)
   }
-  return <main className={full?'is-fullscreen':''}>
-    {!full&&<ProfileOverview onFullscreen={toggleFullscreen} onDeveloper={()=>setDeveloper(true)}><div className="world-viewport" ref={viewport}>
-      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
-        gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
-        <color attach="background" args={['#0d192c']}/>
-        <Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
-      </Canvas>
-      <WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
-    </div></ProfileOverview>}
-    {full&&<div className="world-viewport" ref={viewport}>
-      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
-        <color attach="background" args={['#0d192c']}/><Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
-      </Canvas><WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
-    </div>}
-  </main>
+
+  function inspectDiscovery(id: string) {
+    dismissNotice()
+    setInspectDiscoveryId(id)
+    const discovery = getWorldDiscovery(id)
+    if (discovery?.kind === 'landmark') {
+      const domain = useWorld.getState().domains.find(d => d.name === discovery.domainName)
+      if (domain) useWorld.getState().set({ selected: selectDomain(domain) })
+      setTab('world')
+    } else {
+      setTab('collection')
+    }
+  }
+
+  return (
+    <ThemeProvider
+      themeId={themeId}
+      subjectId={activeSubject}
+      onThemeChange={id => updateSettings({ themeId: id })}
+    >
+      <main className="zc-app" data-tab={tab} data-subject={activeSubject}>
+        <div className="zc-stage">
+          {showSessionResult ? (
+            <SessionResult
+              onContinue={() => closeSessionResult(true)}
+              onReviewMistakes={reviewMistakes}
+              onExploreWorld={() => {
+                closeSessionResult(true)
+                setTab('world')
+              }}
+              onFinish={() => {
+                closeSessionResult(false)
+                setTab('profile')
+              }}
+            />
+          ) : (
+            <>
+              {tab === 'feed' && <BrainFeed onEndSession={openSessionResult} />}
+              {tab === 'world' && <WorldScreen />}
+              {tab === 'collection' && (
+                <ArtifactCollection unlockedIds={unlockedArtifactIds} savedFactIds={savedFactIds} />
+              )}
+              {tab === 'profile' && (
+                <UserProfile
+                  onOpenCollection={() => setTab('collection')}
+                  onEndSession={openSessionResult}
+                />
+              )}
+            </>
+          )}
+        </div>
+        {!showSessionResult && <BottomNavigation active={tab} onChange={setTab} />}
+
+        {notice && (
+          <ArtifactNoticeToast
+            notice={notice}
+            onDismiss={dismissNotice}
+            onInspect={inspectDiscovery}
+          />
+        )}
+
+        {inspectDiscoveryId && (
+          <div className="zc-inspect-modal" role="dialog" aria-label="Discovery">
+            <div>
+              <p className="zc-kicker">Discovery</p>
+              <h2>{getWorldDiscovery(inspectDiscoveryId)?.name}</h2>
+              <p>{getWorldDiscovery(inspectDiscoveryId)?.description}</p>
+              <button type="button" className="zc-btn zc-btn--primary" onClick={() => setInspectDiscoveryId(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+
+        <FloatingDevTools onOpenResult={openSessionResult} onJumpMistake={reviewMistakes} />
+      </main>
+    </ThemeProvider>
+  )
 }
