@@ -63,15 +63,14 @@ export function FloatingDevTools({
     setOpen(v => !v)
   }
 
+  // changed by Cursor: simulate next unanswered question; open SessionResult after 7
   function simulate(correct: boolean) {
+    const state = useZenCore.getState()
     const feed = ensureFeed(activeSubject)
     const item =
-      feed[feedIndex]?.kind === 'question'
-        ? feed[feedIndex]
-        : feed[feedIndex]?.kind === 'answer-result'
-          ? feed[feedIndex]
-          : feed.find(f => f.kind === 'question' && !useZenCore.getState().answers[f.questionId])
-    if (!item || (item.kind !== 'question' && item.kind !== 'answer-result')) return
+      feed.find(f => f.kind === 'question' && !state.answers[f.questionId]) ??
+      (feed[feedIndex]?.kind === 'question' ? feed[feedIndex] : undefined)
+    if (!item || item.kind !== 'question') return
     const q = getQuestion(item.questionId)
     if (!q) return
     if (q.type === 'numeric') {
@@ -79,14 +78,13 @@ export function FloatingDevTools({
         questionId: q.id,
         numericAnswer: correct ? q.correctNumber : (q.correctNumber ?? 0) + 7,
       })
-      return
-    }
-    if (correct) {
+    } else if (correct) {
       submitAnswer({ questionId: q.id, selectedOptionIds: q.correctOptionIds })
-      return
+    } else {
+      const wrong = q.options?.find(o => !(q.correctOptionIds ?? []).includes(o.id))?.id ?? '__wrong__'
+      submitAnswer({ questionId: q.id, selectedOptionIds: [wrong] })
     }
-    const wrong = q.options?.find(o => !(q.correctOptionIds ?? []).includes(o.id))?.id ?? '__wrong__'
-    submitAnswer({ questionId: q.id, selectedOptionIds: [wrong] })
+    if (useZenCore.getState().pendingSessionResult) onOpenResult()
   }
 
   return (

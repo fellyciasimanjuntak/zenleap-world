@@ -1,4 +1,4 @@
-// changed by Cursor: For You = path hub; subjects = gated practice feed
+// changed by Cursor: SessionResult after 7 answers only — no per-answer result page
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   getArtifact,
@@ -10,7 +10,6 @@ import { getLesson, getSkill } from '../../data/zencore/lessons'
 import { getWorldDiscovery } from '../../data/zencore/worldArtifacts'
 import { subjectTabs } from '../../data/zencore/subjects'
 import { useZenCore } from '../../store/zencoreStore'
-import { AnswerResultCard } from './AnswerResultCard'
 import { ArtifactUnlock } from './ArtifactUnlock'
 import { CuriosityCarousel } from './CuriosityCarousel'
 import { ForYouPath } from './ForYouPath'
@@ -34,7 +33,6 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const unlockedArtifactIds = useZenCore(s => s.unlockedArtifactIds)
   const settings = useZenCore(s => s.settings)
   const combo = useZenCore(s => s.stats.streak)
-  const pendingSessionResult = useZenCore(s => s.pendingSessionResult)
   const openSessionResult = useZenCore(s => s.openSessionResult)
   const activeLessonId = useZenCore(s => s.activeLessonId)
   const lessonFeed = useZenCore(s => s.lessonFeed)
@@ -107,10 +105,6 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
       if (item?.kind === 'question' && !answers[item.questionId] && nextIndex > feedIndex) {
         return feedIndex
       }
-      const target = feed[nextIndex]
-      if (target?.kind === 'answer-result' && !answers[target.questionId] && nextIndex > feedIndex) {
-        return feedIndex
-      }
       return nextIndex
     }
 
@@ -126,14 +120,6 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
       }
 
       if (index !== lastIndexRef.current) {
-        const prev = feed[lastIndexRef.current]
-        // From result: allow artifact / break insight next; only gate session result overlay.
-        if (prev?.kind === 'answer-result' && index > lastIndexRef.current && pendingSessionResult) {
-          lastIndexRef.current = index
-          setFeedIndex(activeSubject, index)
-          openSessionResult()
-          return
-        }
         lastIndexRef.current = index
         if (index !== feedIndex) setFeedIndex(activeSubject, index)
       }
@@ -155,8 +141,6 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     answers,
     feed,
     feedIndex,
-    openSessionResult,
-    pendingSessionResult,
     questionLocked,
     setFeedIndex,
     showPath,
@@ -172,37 +156,20 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     })
   }
 
-  // changed by Cursor: after result → artifact/break insight (if any) → then practice
-  function continueFromResult(fromIndex = feedIndex) {
-    if (pendingSessionResult) {
+  // changed by Cursor: result page only after 7 answers
+  function afterAnswer() {
+    if (useZenCore.getState().pendingSessionResult) {
       openSessionResult()
-      return
     }
-    scrollToIndex(Math.min(fromIndex + 1, feed.length - 1))
-  }
-
-  function nextCtaLabel(fromIndex: number) {
-    const next = feed[fromIndex + 1]
-    if (!next) return 'NEXT QUESTION'
-    if (next.kind === 'artifact-unlock') return 'SEE ARTIFACT'
-    if (next.kind === 'curiosity') return 'BREAK INSIGHT'
-    if (next.kind === 'world-milestone') return 'CONTINUE'
-    return 'NEXT QUESTION'
-  }
-
-  function afterAnswer(questionId: string) {
-    const idx = feed.findIndex(item => item.kind === 'answer-result' && item.questionId === questionId)
-    if (idx >= 0) requestAnimationFrame(() => scrollToIndex(idx))
   }
 
   function handleSubmit(questionId: string, input: { selectedOptionIds?: string[]; numericAnswer?: number }) {
     submitAnswer({ questionId, ...input })
-    afterAnswer(questionId)
+    afterAnswer()
   }
 
   function handleSkip(questionId: string) {
     skipQuestion(questionId)
-    afterAnswer(questionId)
   }
 
   function switchSubjectByDelta(delta: number) {
@@ -241,10 +208,6 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
       if (questionLocked) return
-      if (feed[feedIndex]?.kind === 'answer-result') {
-        continueFromResult(feedIndex)
-        return
-      }
       scrollToIndex(feedIndex + 1)
     }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') scrollToIndex(feedIndex - 1)
@@ -314,24 +277,9 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                     <QuestionCard
                       question={question}
                       answer={answers[question.id]}
+                      combo={combo}
                       onSkip={() => handleSkip(question.id)}
                       onSubmit={input => handleSubmit(question.id, input)}
-                    />
-                  )
-                })()}
-                {item.kind === 'answer-result' && (() => {
-                  const question = getQuestion(item.questionId)
-                  if (!question) return null
-                  return (
-                    <AnswerResultCard
-                      question={question}
-                      answer={answers[question.id]}
-                      combo={combo}
-                      nextLabel={nextCtaLabel(feed.findIndex(f => f.id === item.id))}
-                      onNext={() => {
-                        const idx = feed.findIndex(f => f.id === item.id)
-                        continueFromResult(idx >= 0 ? idx : feedIndex)
-                      }}
                     />
                   )
                 })()}

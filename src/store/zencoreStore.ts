@@ -78,12 +78,13 @@ type ZenCoreStore = Persisted & {
   resetProgress: () => void
 }
 
+// changed by Cursor: insert after the question (no per-answer result page)
 function spliceAfterAnswerResult(feed: FeedItem[], questionId: string, item: FeedItem): FeedItem[] {
   if (feed.some(f => f.id === item.id)) return feed
-  const resultIdx = feed.findIndex(f => f.kind === 'answer-result' && f.questionId === questionId)
-  if (resultIdx < 0) return feed
-  let insertAt = resultIdx + 1
-  // Keep artifacts immediately after result, before curiosity / next question.
+  const questionIdx = feed.findIndex(f => f.kind === 'question' && f.questionId === questionId)
+  if (questionIdx < 0) return feed
+  let insertAt = questionIdx + 1
+  // Keep artifacts immediately after the answered question, before curiosity / next question.
   while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') {
     const existing = feed[insertAt]
     if (
@@ -239,12 +240,14 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
 
   ensureFeed(subject) {
     const existing = get().feeds[subject]
-    if (existing) return existing
+    // Rebuild stale feeds that still embed per-answer result pages.
+    if (existing && !existing.some(f => f.kind === 'answer-result')) return existing
     const { curiosityEveryMin, curiosityEveryMax } = get().settings
     const feed = buildFeedForSubject(subject, curiosityEveryMin, curiosityEveryMax)
     // Defer store write so React render paths never setState mid-render.
     queueMicrotask(() => {
-      if (!get().feeds[subject]) {
+      const current = get().feeds[subject]
+      if (!current || current.some(f => f.kind === 'answer-result')) {
         set(s => ({ feeds: { ...s.feeds, [subject]: feed } }))
       }
     })
@@ -383,7 +386,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
     else vibrate(get().settings.haptics, 8)
 
-    // changed by Cursor: new artifacts appear as feed cards right after this result page
+    // changed by Cursor: artifacts sit after the answered question; SessionResult every 7
     if (unlockedArtifactId) {
       get().insertAfterAnswerResult(questionId, {
         kind: 'artifact-unlock',
@@ -527,7 +530,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
             ? s.session.unlockedDiscoveryIds
             : [...s.session.unlockedDiscoveryIds, next.id],
         },
-        // Feed card after result is the primary surface; toast only as light backup.
+        // Feed card after the answered question is the primary surface; toast only as light backup.
         notice: null,
       }))
       if (anchorId) {
@@ -633,11 +636,22 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (!breaks.length) return
     const idx = get().feedIndex[subject] ?? 0
     const pick = breaks[idx % breaks.length]
-    // Always place after an answer-result, never between unanswered practice cards.
+    // changed by Cursor: place after an answered question, never before unanswered practice.
     let anchor = idx
-    while (anchor >= 0 && feed[anchor]?.kind !== 'answer-result') anchor -= 1
+    while (anchor >= 0) {
+      const item = feed[anchor]
+      if (
+        item?.kind === 'question' &&
+        get().answers[item.questionId]
+      ) {
+        break
+      }
+      anchor -= 1
+    }
     if (anchor < 0) {
-      anchor = feed.findIndex(f => f.kind === 'answer-result')
+      anchor = feed.findIndex(
+        f => f.kind === 'question' && get().answers[f.questionId],
+      )
     }
     if (anchor < 0) return
     let insertAt = anchor + 1
