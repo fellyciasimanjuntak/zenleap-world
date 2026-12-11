@@ -1,5 +1,7 @@
-// changed by Cursor: celebration result page (NAILED IT) → next practice
+// changed by Cursor: celebration result + occasional TikTok clip after answer
+import { pickAnswerVideo } from '../../data/zencore/videos'
 import type { AnswerRecord, Question } from '../../data/zencore/types'
+import { AnswerTikTokVideo } from './AnswerTikTokVideo'
 
 export function AnswerResultCard({
   question,
@@ -45,10 +47,11 @@ export function AnswerResultCard({
   const correct = answer.correct
   const xpShown = correct && answer.rewarded ? question.xp : correct ? 0 : 0
   const comboShown = correct ? Math.max(combo, 1) : 0
+  const clip = pickAnswerVideo(question)
 
   return (
     <section
-      className={`zc-answer-result zc-answer-result--celebrate ${correct ? 'is-correct' : 'is-incorrect'}`}
+      className={`zc-answer-result zc-answer-result--celebrate ${correct ? 'is-correct' : 'is-incorrect'}${clip ? ' has-tiktok' : ''}`}
     >
       <div className="zc-celebrate__burst" aria-hidden="true" />
 
@@ -69,18 +72,22 @@ export function AnswerResultCard({
         </p>
       </div>
 
-      <div className="zc-celebrate__stats">
-        <article>
-          <span className="zc-celebrate__stat-icon is-bars" aria-hidden="true" />
-          <strong>{correct ? `${comboShown}x` : '—'}</strong>
-          <em>Combo</em>
-        </article>
-        <article>
-          <span className="zc-celebrate__stat-icon is-bolt" aria-hidden="true" />
-          <strong>{correct && answer.rewarded ? `+${xpShown}` : '+0'}</strong>
-          <em>XP earned</em>
-        </article>
-      </div>
+      {clip && <AnswerTikTokVideo video={clip} />}
+
+      {!clip && (
+        <div className="zc-celebrate__stats">
+          <article>
+            <span className="zc-celebrate__stat-icon is-bars" aria-hidden="true" />
+            <strong>{correct ? `${comboShown}x` : '—'}</strong>
+            <em>Combo</em>
+          </article>
+          <article>
+            <span className="zc-celebrate__stat-icon is-bolt" aria-hidden="true" />
+            <strong>{correct && answer.rewarded ? `+${xpShown}` : '+0'}</strong>
+            <em>XP earned</em>
+          </article>
+        </div>
+      )}
 
       <button type="button" className="zc-celebrate__cta" onClick={onNext}>
         {nextLabel} <span aria-hidden="true">→</span>
