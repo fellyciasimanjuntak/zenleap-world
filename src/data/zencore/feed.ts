@@ -130,6 +130,7 @@ export function buildFeedForSubject(
   everyMin = 5,
   everyMax = 8,
 ): FeedItem[] {
+  // For You is a path hub in the UI — keep a mixed feed available for lesson review fallbacks.
   if (subject === 'for-you') {
     const mix: Question[] = []
     const pools = SUBJECTS.map(s => questions.filter(q => q.subject === s))
@@ -144,6 +145,17 @@ export function buildFeedForSubject(
 
   const qs = questions.filter(q => q.subject === subject)
   return interleaveQuestions(qs, subjectBreaks[subject], everyMin, everyMax, subject === 'penalaran-realita')
+}
+
+/** Compact practice feed for For You lesson review (same question cards). */
+export function buildLessonReviewFeed(questionIds: string[]): FeedItem[] {
+  const items: FeedItem[] = []
+  for (const questionId of questionIds) {
+    if (!getQuestion(questionId)) continue
+    items.push({ kind: 'question', id: `feed-q-${questionId}-review`, questionId })
+    items.push({ kind: 'answer-result', id: `feed-r-${questionId}-review`, questionId })
+  }
+  return items
 }
 
 export { questions, funFacts, artifacts, SUBJECTS }

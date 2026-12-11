@@ -1,7 +1,8 @@
 // changed by Cursor: ZenCore persistence — session, combo, artifact notices (separate from worldStore)
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
-import { artifacts, buildFeedForSubject } from '../data/zencore/feed'
+import { artifacts, buildFeedForSubject, buildLessonReviewFeed } from '../data/zencore/feed'
+import { getLesson } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
   AnswerRecord,
@@ -33,15 +34,19 @@ type Persisted = {
 
 type ZenCoreStore = Persisted & {
   feeds: Partial<Record<SubjectId, FeedItem[]>>
+  lessonFeed: FeedItem[] | null
   notice: ArtifactNotice | null
   showSessionResult: boolean
   pendingSessionResult: boolean
+  activeLessonId: string | null
   hydrate: () => void
   persist: () => void
   setSubject: (subject: SubjectId) => void
   setFeedIndex: (subject: SubjectId, index: number) => void
   ensureFeed: (subject: SubjectId) => FeedItem[]
   rebuildFeeds: () => void
+  startLessonReview: (lessonId: string) => void
+  exitLessonReview: () => void
   submitAnswer: (input: {
     questionId: string
     selectedOptionIds?: string[]
@@ -159,13 +164,23 @@ function nextDiscovery(unlocked: string[]) {
 export const useZenCore = create<ZenCoreStore>((set, get) => ({
   ...loadPersisted(),
   feeds: {},
+  lessonFeed: null,
   notice: null,
   showSessionResult: false,
   pendingSessionResult: false,
+  activeLessonId: null,
 
   hydrate() {
     const data = loadPersisted()
-    set({ ...data, feeds: {}, notice: null, showSessionResult: false, pendingSessionResult: false })
+    set({
+      ...data,
+      feeds: {},
+      lessonFeed: null,
+      notice: null,
+      showSessionResult: false,
+      pendingSessionResult: false,
+      activeLessonId: null,
+    })
   },
 
   persist() {
@@ -215,6 +230,28 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   rebuildFeeds() {
     set({ feeds: {} })
     get().ensureFeed(get().activeSubject)
+  },
+
+  startLessonReview(lessonId) {
+    const lesson = getLesson(lessonId)
+    if (!lesson) return
+    const feed = buildLessonReviewFeed(lesson.questionIds)
+    set(s => ({
+      activeLessonId: lessonId,
+      activeSubject: 'for-you',
+      lessonFeed: feed,
+      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+    }))
+    get().persist()
+  },
+
+  exitLessonReview() {
+    set(s => ({
+      activeLessonId: null,
+      lessonFeed: null,
+      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+    }))
+    get().persist()
   },
 
   submitAnswer({ questionId, selectedOptionIds, numericAnswer }) {
