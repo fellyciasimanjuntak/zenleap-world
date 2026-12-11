@@ -1571,9 +1571,11 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   z-index: 0;
   pointer-events: none;
 }
-.zc-skill-bubble.is-todo .zc-skill-bubble__aura,
-.zc-skill-bubble.is-locked .zc-skill-bubble__aura {
+.zc-skill-bubble.is-todo .zc-skill-bubble__aura {
   opacity: 0.75;
+}
+.zc-skill-bubble.is-locked .zc-skill-bubble__aura {
+  display: none;
 }
 .zc-skill-bubble.is-selected .zc-skill-bubble__aura {
   opacity: 1;
@@ -1616,11 +1618,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   background: linear-gradient(160deg, #b7e2ff, #4f8dff 55%, #2a55c8);
 }
 .zc-skill-bubble.is-locked .zc-skill-bubble__gem {
-  opacity: 0.92;
-  filter: drop-shadow(0 8px 10px #0008) saturate(0.85);
-}
-.zc-skill-bubble.is-locked .zc-skill-bubble__aura {
-  background: radial-gradient(circle, #ff8eb888, transparent 70%);
+  display: none;
 }
 @keyframes zc-gem-float {
   0%, 100% { transform: translateX(-50%) translateY(0); }
@@ -1672,6 +1670,49 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   opacity: 0;
   border: 2px solid transparent;
 }
+.zc-skill-bubble.is-locked .zc-skill-bubble__face {
+  opacity: 1;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+}
+/* changed by Cursor: CSS padlock for locked skill nodes */
+.zc-skill-bubble__lock {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #c5cad8, #8b93a8);
+  box-shadow: 0 1px 0 #ffffff33, inset 0 -1px 0 #0004;
+}
+.zc-skill-bubble__lock::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 12px;
+  height: 10px;
+  margin-left: -6px;
+  margin-bottom: -2px;
+  border: 2.5px solid #9aa3b8;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  box-sizing: border-box;
+}
+.zc-skill-bubble__lock::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 3px;
+  height: 5px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #2a2d36;
+}
 .zc-skill-bubble.is-done .zc-skill-bubble__face {
   opacity: 1;
   border-color: #ffffffcc;
@@ -1702,6 +1743,10 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
     0 14px 18px #0007,
     inset 0 2px 0 #ffffff22,
     inset 0 -5px 8px #0005;
+}
+.zc-skill-bubble.is-locked .zc-skill-bubble__title,
+.zc-skill-row:has(.zc-skill-bubble.is-locked) .zc-skill-bubble__title {
+  color: #8b93a8;
 }
 .zc-skill-bubble:disabled {
   cursor: default;

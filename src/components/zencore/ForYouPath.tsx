@@ -104,16 +104,19 @@ export function ForYouPath({
                       aria-pressed={selected}
                     >
                       <span className="zc-skill-bubble__aura" aria-hidden="true" />
-                      {!complete && (
+                      {/* changed by Cursor: locked skills show padlock, no floating gem */}
+                      {unlocked && !complete && (
                         <span className={`zc-skill-bubble__gem gem-${i % 3}`} aria-hidden="true">
                           <i />
                         </span>
                       )}
-                      {selected && !complete && (
+                      {selected && unlocked && !complete && (
                         <span className="zc-skill-bubble__plate" aria-hidden="true" />
                       )}
                       <span className="zc-skill-bubble__disc">
-                        <span className="zc-skill-bubble__face">{complete ? '✓' : ''}</span>
+                        <span className="zc-skill-bubble__face">
+                          {complete ? '✓' : !unlocked ? <i className="zc-skill-bubble__lock" /> : ''}
+                        </span>
                       </span>
                     </button>
                     <span className="zc-skill-bubble__title">{skill.title}</span>
