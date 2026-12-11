@@ -1111,12 +1111,12 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   width: 92px;
   height: 92px;
   border-radius: 50%;
-  border: 5px solid var(--zc-primary);
+  border: 5px solid #ddfb60;
   display: grid;
   place-items: center;
   font-size: 48px;
   font-weight: 900;
-  color: var(--zc-primary);
+  color: #ddfb60;
   box-shadow:
     0 0 0 10px #ddfb6014,
     0 0 40px #ddfb6055;
@@ -1142,7 +1142,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   font-style: italic;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: var(--zc-primary);
+  color: #ddfb60;
   text-shadow: 0 0 28px #ddfb6044;
 }
 .zc-answer-result--celebrate.is-incorrect .zc-celebrate__title {
@@ -1157,7 +1157,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   margin: 0;
   font-size: 22px;
   font-weight: 800;
-  color: var(--zc-primary);
+  color: #ddfb60;
 }
 .zc-answer-result--celebrate.is-incorrect .zc-celebrate__xp,
 .zc-answer-result--celebrate.is-skipped .zc-celebrate__xp {
@@ -1184,7 +1184,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   width: 16px;
   height: 14px;
   display: inline-block;
-  color: var(--zc-primary);
+  color: #ddfb60;
 }
 .zc-celebrate__stat-icon.is-bars {
   background:
@@ -1195,13 +1195,13 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
 .zc-celebrate__stat-icon.is-bolt {
   width: 12px;
   height: 16px;
-  background: var(--zc-primary);
+  background: #ddfb60;
   clip-path: polygon(55% 0%, 15% 55%, 42% 55%, 30% 100%, 85% 42%, 55% 42%);
 }
 .zc-celebrate__stats strong {
   font-family: var(--font-display);
   font-size: 28px;
-  color: var(--zc-primary);
+  color: #ddfb60;
   line-height: 1;
 }
 .zc-celebrate__stats em {
@@ -1217,7 +1217,7 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   border: 0;
   border-radius: 999px;
   padding: 16px 18px;
-  background: var(--zc-primary);
+  background: #ddfb60;
   color: #101014;
   font-size: 15px;
   font-weight: 900;
