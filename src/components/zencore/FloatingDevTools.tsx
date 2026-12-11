@@ -65,8 +65,13 @@ export function FloatingDevTools({
 
   function simulate(correct: boolean) {
     const feed = ensureFeed(activeSubject)
-    const item = feed[feedIndex]
-    if (!item || item.kind !== 'question') return
+    const item =
+      feed[feedIndex]?.kind === 'question'
+        ? feed[feedIndex]
+        : feed[feedIndex]?.kind === 'answer-result'
+          ? feed[feedIndex]
+          : feed.find(f => f.kind === 'question' && !useZenCore.getState().answers[f.questionId])
+    if (!item || (item.kind !== 'question' && item.kind !== 'answer-result')) return
     const q = getQuestion(item.questionId)
     if (!q) return
     if (q.type === 'numeric') {
@@ -180,6 +185,17 @@ export function FloatingDevTools({
               max={10}
               value={settings.artifactNotifyEvery}
               onChange={e => updateSettings({ artifactNotifyEvery: e.target.valueAsNumber })}
+            />
+          </label>
+
+          <label>
+            Session result every N answers
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={settings.sessionResultEvery}
+              onChange={e => updateSettings({ sessionResultEvery: e.target.valueAsNumber })}
             />
           </label>
 

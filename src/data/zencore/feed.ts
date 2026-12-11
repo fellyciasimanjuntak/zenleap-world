@@ -47,6 +47,8 @@ function interleaveQuestions(
 
   for (const q of subjectQuestions) {
     items.push({ kind: 'question', id: `feed-q-${q.id}`, questionId: q.id })
+    // Explanation / result always lives on the next full-screen page.
+    items.push({ kind: 'answer-result', id: `feed-r-${q.id}`, questionId: q.id })
     answeredSlot += 1
 
     if (breakIndex < breaks.length && answeredSlot >= nextBreakAt) {

@@ -1,4 +1,4 @@
-// changed by Cursor: vertical snap feed with subject swipe + curiosity ownership
+// changed by Cursor: lock scroll until answered; explanation on next page; result every 7
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   getArtifact,
@@ -8,6 +8,7 @@ import {
 } from '../../data/zencore/feed'
 import { subjectTabs } from '../../data/zencore/subjects'
 import { useZenCore } from '../../store/zencoreStore'
+import { AnswerResultCard } from './AnswerResultCard'
 import { ArtifactUnlock } from './ArtifactUnlock'
 import { CuriosityCarousel } from './CuriosityCarousel'
 import { QuestionCard } from './QuestionCard'
@@ -30,6 +31,8 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const unlockedArtifactIds = useZenCore(s => s.unlockedArtifactIds)
   const settings = useZenCore(s => s.settings)
   const combo = useZenCore(s => s.stats.streak)
+  const pendingSessionResult = useZenCore(s => s.pendingSessionResult)
+  const openSessionResult = useZenCore(s => s.openSessionResult)
 
   const feedFromStore = useZenCore(s => s.feeds[activeSubject])
   const [localFeed, setLocalFeed] = useState(() => ensureFeed(activeSubject))
@@ -41,28 +44,120 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [carouselLocked, setCarouselLocked] = useState(false)
   const gesture = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)
+  const lastIndexRef = useRef(feedIndex)
+
+  const current = feed[feedIndex]
+  const questionLocked =
+    current?.kind === 'question' && !answers[current.questionId]
 
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
     const child = el.children[feedIndex] as HTMLElement | undefined
     if (child) child.scrollIntoView({ behavior: settings.reducedMotion ? 'auto' : 'smooth', block: 'start' })
-  }, [activeSubject]) // eslint-disable-line react-hooks/exhaustive-deps -- restore subject position on tab change
+  }, [activeSubject]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
+
+    function clampToAnswerGate(nextIndex: number) {
+      const item = feed[feedIndex]
+      if (item?.kind === 'question' && !answers[item.questionId] && nextIndex > feedIndex) {
+        return feedIndex
+      }
+      // Cannot open unanswered result page by jumping ahead of its question.
+      const target = feed[nextIndex]
+      if (target?.kind === 'answer-result' && !answers[target.questionId] && nextIndex > feedIndex) {
+        return feedIndex
+      }
+      return nextIndex
+    }
+
     function onScroll() {
       const node = scrollerRef.current
       if (!node) return
-      const top = node.scrollTop
       const height = node.clientHeight || 1
-      const index = Math.round(top / height)
-      if (index !== feedIndex) setFeedIndex(activeSubject, index)
+      let index = Math.round(node.scrollTop / height)
+      index = clampToAnswerGate(index)
+      if (index !== Math.round(node.scrollTop / height)) {
+        const child = node.children[index] as HTMLElement | undefined
+        child?.scrollIntoView({ behavior: 'auto', block: 'start' })
+      }
+
+      if (index !== lastIndexRef.current) {
+        // Leaving an explanation page with a pending 7-question checkpoint.
+        const prev = feed[lastIndexRef.current]
+        if (pendingSessionResult && prev?.kind === 'answer-result' && index > lastIndexRef.current) {
+          lastIndexRef.current = index
+          setFeedIndex(activeSubject, index)
+          openSessionResult()
+          return
+        }
+        lastIndexRef.current = index
+        if (index !== feedIndex) setFeedIndex(activeSubject, index)
+      }
     }
+
+    function onWheel(e: WheelEvent) {
+      if (!questionLocked) return
+      if (e.deltaY > 0) {
+        e.preventDefault()
+      }
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (!questionLocked) return
+      // Allow slight movement but snap back via scroll handler.
+      void e
+    }
+
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [activeSubject, feedIndex, setFeedIndex])
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('touchmove', onTouchMove, { passive: true })
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchmove', onTouchMove)
+    }
+  }, [
+    activeSubject,
+    answers,
+    feed,
+    feedIndex,
+    openSessionResult,
+    pendingSessionResult,
+    questionLocked,
+    setFeedIndex,
+  ])
+
+  function scrollToIndex(index: number) {
+    const next = Math.max(0, Math.min(feed.length - 1, index))
+    setFeedIndex(activeSubject, next)
+    lastIndexRef.current = next
+    ;(scrollerRef.current?.children[next] as HTMLElement | undefined)?.scrollIntoView({
+      behavior: settings.reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }
+
+  function afterAnswer(questionId: string) {
+    const idx = feed.findIndex(item => item.kind === 'answer-result' && item.questionId === questionId)
+    if (idx >= 0) {
+      // Next page = explanation.
+      requestAnimationFrame(() => scrollToIndex(idx))
+    }
+  }
+
+  function handleSubmit(questionId: string, input: { selectedOptionIds?: string[]; numericAnswer?: number }) {
+    submitAnswer({ questionId, ...input })
+    afterAnswer(questionId)
+  }
+
+  function handleSkip(questionId: string) {
+    skipQuestion(questionId)
+    afterAnswer(questionId)
+  }
 
   function switchSubjectByDelta(delta: number) {
     const idx = subjectOrder.indexOf(activeSubject)
@@ -99,30 +194,24 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (e.key === 'ArrowRight') switchSubjectByDelta(1)
     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-      setFeedIndex(activeSubject, Math.min(feed.length - 1, feedIndex + 1))
-      scrollerRef.current?.children[Math.min(feed.length - 1, feedIndex + 1)]?.scrollIntoView({
-        behavior: settings.reducedMotion ? 'auto' : 'smooth',
-        block: 'start',
-      })
+      if (questionLocked) return
+      const next = feedIndex + 1
+      const prevItem = feed[feedIndex]
+      if (pendingSessionResult && prevItem?.kind === 'answer-result') {
+        openSessionResult()
+        return
+      }
+      scrollToIndex(next)
     }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-      setFeedIndex(activeSubject, Math.max(0, feedIndex - 1))
-      scrollerRef.current?.children[Math.max(0, feedIndex - 1)]?.scrollIntoView({
-        behavior: settings.reducedMotion ? 'auto' : 'smooth',
-        block: 'start',
-      })
+      scrollToIndex(feedIndex - 1)
     }
   }
 
   function skipCuriosity(breakId: string) {
     const idx = feed.findIndex(item => item.kind === 'curiosity' && item.breakId === breakId)
     if (idx < 0) return
-    const next = Math.min(feed.length - 1, idx + 1)
-    setFeedIndex(activeSubject, next)
-    ;(scrollerRef.current?.children[next] as HTMLElement | undefined)?.scrollIntoView({
-      behavior: settings.reducedMotion ? 'auto' : 'smooth',
-      block: 'start',
-    })
+    scrollToIndex(idx + 1)
   }
 
   return (
@@ -139,7 +228,7 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
         </div>
       </div>
       <div
-        className="zc-feed-scroller"
+        className={`zc-feed-scroller ${questionLocked ? 'is-answer-locked' : ''}`}
         ref={scrollerRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -157,9 +246,19 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                 <QuestionCard
                   question={question}
                   answer={answers[question.id]}
-                  reducedMotion={settings.reducedMotion}
-                  onSkip={() => skipQuestion(question.id)}
-                  onSubmit={input => submitAnswer({ questionId: question.id, ...input })}
+                  onSkip={() => handleSkip(question.id)}
+                  onSubmit={input => handleSubmit(question.id, input)}
+                />
+              )
+            })()}
+            {item.kind === 'answer-result' && (() => {
+              const question = getQuestion(item.questionId)
+              if (!question) return null
+              return (
+                <AnswerResultCard
+                  question={question}
+                  answer={answers[question.id]}
+                  combo={combo}
                 />
               )
             })()}
@@ -199,6 +298,11 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
           </div>
         ))}
       </div>
+      {questionLocked && (
+        <p className="zc-lock-hint" role="status">
+          Answer to unlock the next card
+        </p>
+      )}
     </section>
   )
 }

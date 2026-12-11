@@ -28,12 +28,14 @@ type Persisted = {
   settings: UserSettings
   session: SessionSnapshot
   answersSinceNotify: number
+  answersSinceSessionResult: number
 }
 
 type ZenCoreStore = Persisted & {
   feeds: Partial<Record<SubjectId, FeedItem[]>>
   notice: ArtifactNotice | null
   showSessionResult: boolean
+  pendingSessionResult: boolean
   hydrate: () => void
   persist: () => void
   setSubject: (subject: SubjectId) => void
@@ -89,6 +91,7 @@ const defaultSettings = (): UserSettings => ({
   curiosityEveryMin: 5,
   curiosityEveryMax: 8,
   artifactNotifyEvery: 2,
+  sessionResultEvery: 7,
   demoMode: true,
 })
 
@@ -122,6 +125,7 @@ function emptyPersisted(): Persisted {
     settings: defaultSettings(),
     session: freshSession(),
     answersSinceNotify: 0,
+    answersSinceSessionResult: 0,
   }
 }
 
@@ -157,10 +161,11 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   feeds: {},
   notice: null,
   showSessionResult: false,
+  pendingSessionResult: false,
 
   hydrate() {
     const data = loadPersisted()
-    set({ ...data, feeds: {}, notice: null, showSessionResult: false })
+    set({ ...data, feeds: {}, notice: null, showSessionResult: false, pendingSessionResult: false })
   },
 
   persist() {
@@ -177,6 +182,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       settings: s.settings,
       session: s.session,
       answersSinceNotify: s.answersSinceNotify,
+      answersSinceSessionResult: s.answersSinceSessionResult,
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
   },
@@ -296,6 +302,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
         unlockedArtifactIds: [...unlockedArts],
         session,
         answersSinceNotify: s.answersSinceNotify + 1,
+        answersSinceSessionResult: s.answersSinceSessionResult + 1,
       }
     })
 
@@ -306,6 +313,11 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (get().answersSinceNotify >= every) {
       get().triggerArtifactNotice()
       set({ answersSinceNotify: 0 })
+    }
+
+    const resultEvery = Math.max(1, get().settings.sessionResultEvery)
+    if (get().answersSinceSessionResult >= resultEvery) {
+      set({ answersSinceSessionResult: 0, pendingSessionResult: true })
     }
 
     get().persist()
@@ -448,13 +460,14 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   openSessionResult() {
     set(s => ({
       showSessionResult: true,
+      pendingSessionResult: false,
       session: { ...s.session, endedAt: Date.now() },
     }))
     get().persist()
   },
 
   closeSessionResult(continueScrolling = true) {
-    set({ showSessionResult: false })
+    set({ showSessionResult: false, pendingSessionResult: false })
     if (!continueScrolling) {
       get().startFreshSession()
     } else {
@@ -467,7 +480,9 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     set({
       session: freshSession(),
       answersSinceNotify: 0,
+      answersSinceSessionResult: 0,
       showSessionResult: false,
+      pendingSessionResult: false,
     })
     get().persist()
   },

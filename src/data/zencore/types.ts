@@ -69,6 +69,7 @@ export type Artifact = {
 
 export type FeedItem =
   | { kind: 'question'; id: string; questionId: string }
+  | { kind: 'answer-result'; id: string; questionId: string }
   | { kind: 'curiosity'; id: string; breakId: string }
   | { kind: 'artifact-unlock'; id: string; artifactId: string }
   | { kind: 'world-milestone'; id: string; title: string; detail: string }
@@ -92,6 +93,8 @@ export type UserSettings = {
   curiosityEveryMax: number
   /** Notify after this many answered question cards (default 2). */
   artifactNotifyEvery: number
+  /** Show session result every N answered questions (default 7). */
+  sessionResultEvery: number
   demoMode: boolean
 }
 
