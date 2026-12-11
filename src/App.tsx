@@ -1,64 +1,65 @@
-import { useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { AdaptiveDpr } from '@react-three/drei'
-import { PCFSoftShadowMap } from 'three'
-import { useWorld } from './store/worldStore'
-import { Island } from './components/Islands'
-import { Ship } from './components/Fleet'
-import { Ocean } from './components/Ocean'
-import { Heavens } from './components/Heavens'
-import { WorldCamera } from './components/WorldCamera'
-import { WorldHUD } from './components/WorldHUD'
-import { ProfileOverview } from './components/ProfileOverview'
+// changed by Cursor: ZenLEAP retail shell — Home/Course/Practice/Result/Notes + Map of Reality
+import { useEffect, useState } from 'react'
+import { AppShell } from './app/shell/AppShell'
+import { HomePage } from './app/pages/HomePage'
+import { CoursePage } from './app/pages/CoursePage'
+import { NotesPage } from './app/pages/NotesPage'
+import { PracticePage } from './app/pages/PracticePage'
+import { ResultPage } from './app/pages/ResultPage'
+import { MapOfRealityPage } from './app/pages/MapOfRealityPage'
+import { COURSE_COPY, type AppView } from './app/nav'
 import './style.css'
+import './zenleap.css'
 
-function Archipelago(){
-  const domains=useWorld(s=>s.domains), languages=useWorld(s=>s.languages)
-  const math=useWorld(s=>s.math), night=useWorld(s=>s.night)
-  return <>
-    <hemisphereLight args={['#edf5ff','#b8a993',night?.96:1.75]}/>
-    <directionalLight position={[-5,9,5]} intensity={(night?.67:1.62)+math*.007}
-      color="#fff0d6" castShadow shadow-mapSize={[2048,2048]} shadow-normalBias={.009}
-      shadow-bias={-.00015} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={6.8} shadow-camera-bottom={-6.8}/>
-    <directionalLight position={[4,5,-5]} intensity={night?.65:1.02} color="#b6d9ff"/>
-    <Ocean/><Heavens/>
-    {domains.map(d=><Island key={d.id} d={d}/>)}
-    {languages.map(l=><Ship key={l.id} l={l}/>)}
-  </>
+function initialView(): AppView {
+  if (typeof window === 'undefined') return { name: 'home' }
+  const q = new URLSearchParams(window.location.search)
+  if (q.has('practice')) return { name: 'practice', courseId: q.get('course') || 'penalaran-verbal' }
+  if (q.has('map')) return { name: 'map' }
+  if (q.has('course')) return { name: 'course', courseId: q.get('course') || 'penalaran-matematis' }
+  if (q.has('notes')) return { name: 'notes', courseId: q.get('course') || 'penalaran-matematis' }
+  if (q.has('result')) return { name: 'result', courseId: q.get('course') || 'penalaran-verbal' }
+  return { name: 'home' }
 }
-export default function App(){
-  const [cameraReset,resetCamera]=useState(0)
-  const [full,setFull]=useState(false)
-  const [developer,setDeveloper]=useState(false)
-  const viewport=useRef<HTMLDivElement>(null)
-  useEffect(()=>{
-    const update=()=>setFull(document.fullscreenElement===viewport.current)
-    document.addEventListener('fullscreenchange',update)
-    return ()=>document.removeEventListener('fullscreenchange',update)
-  },[])
-  function overview(){useWorld.getState().set({selected:null}); resetCamera(n=>n+1)}
-  function toggleFullscreen(){
-    if(full || document.fullscreenElement) {
-      void document.exitFullscreen()
-      setFull(false)
-      return
+
+export default function App() {
+  const [view, setView] = useState<AppView>(initialView)
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    ;['practice', 'map', 'course', 'notes', 'result'].forEach(k => url.searchParams.delete(k))
+    if (view.name === 'home') {
+      // keep clean
+    } else if (view.name === 'map') {
+      url.searchParams.set('map', '1')
+    } else {
+      url.searchParams.set(view.name, '1')
+      url.searchParams.set('course', view.courseId)
     }
-    setFull(true)
-    void viewport.current?.requestFullscreen?.().catch(()=>undefined)
+    window.history.replaceState({}, '', url)
+  }, [view])
+
+  if (view.name === 'practice') {
+    return <PracticePage courseId={view.courseId} onNavigate={setView} onClose={() => setView({ name: 'course', courseId: view.courseId })} />
   }
-  return <main className={full?'is-fullscreen':''}>
-    {!full&&<ProfileOverview onFullscreen={toggleFullscreen} onDeveloper={()=>setDeveloper(true)}><div className="world-viewport" ref={viewport}>
-      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]}
-        gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
-        <color attach="background" args={['#0d192c']}/>
-        <Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
-      </Canvas>
-      <WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
-    </div></ProfileOverview>}
-    {full&&<div className="world-viewport" ref={viewport}>
-      <Canvas shadows={{type:PCFSoftShadowMap}} dpr={[1,1.65]} gl={{antialias:true,alpha:false}} camera={{position:[2,8,14],fov:40,near:.07,far:160}}>
-        <color attach="background" args={['#0d192c']}/><Archipelago/><WorldCamera reset={cameraReset}/><AdaptiveDpr/>
-      </Canvas><WorldHUD overview={overview} onFullscreen={toggleFullscreen} developerOpen={developer} onDeveloperChange={setDeveloper}/>
-    </div>}
-  </main>
+  if (view.name === 'result') {
+    return <ResultPage courseId={view.courseId} onNavigate={setView} onClose={() => setView({ name: 'course', courseId: view.courseId })} />
+  }
+  if (view.name === 'notes') {
+    return <NotesPage courseId={view.courseId} onNavigate={setView} onClose={() => setView({ name: 'course', courseId: view.courseId })} />
+  }
+
+  const breadcrumb = view.name === 'course'
+    ? `All Courses > ${COURSE_COPY[view.courseId]?.short ?? 'Course'}`
+    : view.name === 'map'
+      ? 'Your Map of Reality'
+      : undefined
+
+  return (
+    <AppShell view={view} onNavigate={setView} breadcrumb={breadcrumb}>
+      {view.name === 'home' && <HomePage onNavigate={setView} />}
+      {view.name === 'course' && <CoursePage courseId={view.courseId} onNavigate={setView} />}
+      {view.name === 'map' && <MapOfRealityPage />}
+    </AppShell>
+  )
 }
