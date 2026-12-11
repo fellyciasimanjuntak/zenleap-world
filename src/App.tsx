@@ -75,7 +75,15 @@ export default function App() {
         <div className="zc-stage">
           {showSessionResult ? (
             <SessionResult
-              onContinue={() => closeSessionResult(true)}
+              onContinue={() => {
+                closeSessionResult(true)
+                setTab('feed')
+                const feed = ensureFeed(activeSubject)
+                const nextQ = feed.findIndex(
+                  item => item.kind === 'question' && !useZenCore.getState().answers[item.questionId],
+                )
+                if (nextQ >= 0) setFeedIndex(activeSubject, nextQ)
+              }}
               onReviewMistakes={reviewMistakes}
               onExploreWorld={() => {
                 closeSessionResult(true)

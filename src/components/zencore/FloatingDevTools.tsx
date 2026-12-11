@@ -84,7 +84,6 @@ export function FloatingDevTools({
       const wrong = q.options?.find(o => !(q.correctOptionIds ?? []).includes(o.id))?.id ?? '__wrong__'
       submitAnswer({ questionId: q.id, selectedOptionIds: [wrong] })
     }
-    if (useZenCore.getState().pendingSessionResult) onOpenResult()
   }
 
   return (

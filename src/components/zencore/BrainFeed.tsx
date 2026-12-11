@@ -1,4 +1,4 @@
-// changed by Cursor: SessionResult after 7 answers only — no per-answer result page
+// changed by Cursor: NAILED IT checkpoint every 7 answers, then scroll straight to next question
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   getArtifact,
@@ -11,6 +11,7 @@ import { getWorldDiscovery } from '../../data/zencore/worldArtifacts'
 import { subjectTabs } from '../../data/zencore/subjects'
 import { useZenCore } from '../../store/zencoreStore'
 import { ArtifactUnlock } from './ArtifactUnlock'
+import { CheckpointResult } from './CheckpointResult'
 import { CuriosityCarousel } from './CuriosityCarousel'
 import { ForYouPath } from './ForYouPath'
 import { QuestionCard } from './QuestionCard'
@@ -33,7 +34,8 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const unlockedArtifactIds = useZenCore(s => s.unlockedArtifactIds)
   const settings = useZenCore(s => s.settings)
   const combo = useZenCore(s => s.stats.streak)
-  const openSessionResult = useZenCore(s => s.openSessionResult)
+  const pendingCheckpointId = useZenCore(s => s.pendingCheckpointId)
+  const clearPendingCheckpoint = useZenCore(s => s.clearPendingCheckpoint)
   const activeLessonId = useZenCore(s => s.activeLessonId)
   const lessonFeed = useZenCore(s => s.lessonFeed)
   const startLessonReview = useZenCore(s => s.startLessonReview)
@@ -96,6 +98,28 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (child) child.scrollIntoView({ behavior: settings.reducedMotion ? 'auto' : 'smooth', block: 'start' })
   }, [activeSubject, activeLessonId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function scrollToIndex(index: number) {
+    const next = Math.max(0, Math.min(feed.length - 1, index))
+    setFeedIndex(activeSubject, next)
+    lastIndexRef.current = next
+    ;(scrollerRef.current?.children[next] as HTMLElement | undefined)?.scrollIntoView({
+      behavior: settings.reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }
+
+  function nextQuestionIndex(fromIndex: number) {
+    for (let i = fromIndex + 1; i < feed.length; i++) {
+      if (feed[i]?.kind === 'question') return i
+    }
+    return Math.min(fromIndex + 1, feed.length - 1)
+  }
+
+  // From NAILED IT: scroll/CTA jumps straight into the next question.
+  function continueFromCheckpoint(fromIndex = feedIndex) {
+    scrollToIndex(nextQuestionIndex(fromIndex))
+  }
+
   useEffect(() => {
     const el = scrollerRef.current
     if (!el || showPath) return
@@ -104,6 +128,10 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
       const item = feed[feedIndex]
       if (item?.kind === 'question' && !answers[item.questionId] && nextIndex > feedIndex) {
         return feedIndex
+      }
+      // Leaving a checkpoint always lands on the next question.
+      if (item?.kind === 'checkpoint-result' && nextIndex > feedIndex) {
+        return nextQuestionIndex(feedIndex)
       }
       return nextIndex
     }
@@ -146,26 +174,17 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     showPath,
   ])
 
-  function scrollToIndex(index: number) {
-    const next = Math.max(0, Math.min(feed.length - 1, index))
-    setFeedIndex(activeSubject, next)
-    lastIndexRef.current = next
-    ;(scrollerRef.current?.children[next] as HTMLElement | undefined)?.scrollIntoView({
-      behavior: settings.reducedMotion ? 'auto' : 'smooth',
-      block: 'start',
-    })
-  }
-
-  // changed by Cursor: result page only after 7 answers
-  function afterAnswer() {
-    if (useZenCore.getState().pendingSessionResult) {
-      openSessionResult()
-    }
-  }
+  // After the 7th answer, jump to the inserted NAILED IT card.
+  useEffect(() => {
+    if (!pendingCheckpointId || showPath) return
+    const idx = feed.findIndex(item => item.id === pendingCheckpointId)
+    if (idx < 0) return
+    clearPendingCheckpoint()
+    requestAnimationFrame(() => scrollToIndex(idx))
+  }, [pendingCheckpointId, feed, showPath]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleSubmit(questionId: string, input: { selectedOptionIds?: string[]; numericAnswer?: number }) {
     submitAnswer({ questionId, ...input })
-    afterAnswer()
   }
 
   function handleSkip(questionId: string) {
@@ -208,6 +227,10 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
       if (questionLocked) return
+      if (feed[feedIndex]?.kind === 'checkpoint-result') {
+        continueFromCheckpoint(feedIndex)
+        return
+      }
       scrollToIndex(feedIndex + 1)
     }
     if (e.key === 'ArrowUp' || e.key === 'PageUp') scrollToIndex(feedIndex - 1)
@@ -283,6 +306,16 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                     />
                   )
                 })()}
+                {item.kind === 'checkpoint-result' && (
+                  <CheckpointResult
+                    combo={item.combo}
+                    xp={item.xp}
+                    onNext={() => {
+                      const idx = feed.findIndex(f => f.id === item.id)
+                      continueFromCheckpoint(idx >= 0 ? idx : feedIndex)
+                    }}
+                  />
+                )}
                 {item.kind === 'curiosity' && (() => {
                   const br = getCuriosityBreak(item.breakId)
                   if (!br) return null

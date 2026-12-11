@@ -1,7 +1,7 @@
 // changed by Cursor: ZenCore persistence — session, combo, artifact notices (separate from worldStore)
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
-import { artifacts, buildFeedForSubject, buildLessonReviewFeed } from '../data/zencore/feed'
+import { artifacts, buildFeedForSubject, buildLessonReviewFeed, getQuestion } from '../data/zencore/feed'
 import { getLesson, getSkill } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
@@ -38,6 +38,7 @@ type ZenCoreStore = Persisted & {
   notice: ArtifactNotice | null
   showSessionResult: boolean
   pendingSessionResult: boolean
+  pendingCheckpointId: string | null
   activeLessonId: string | null
   hydrate: () => void
   persist: () => void
@@ -69,6 +70,7 @@ type ZenCoreStore = Persisted & {
   openSessionResult: () => void
   closeSessionResult: (continueScrolling?: boolean) => void
   startFreshSession: () => void
+  clearPendingCheckpoint: () => void
   updateSettings: (patch: Partial<UserSettings>) => void
   setMockLevel: (level: number) => void
   adjustXp: (delta: number) => void
@@ -193,6 +195,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   notice: null,
   showSessionResult: false,
   pendingSessionResult: false,
+  pendingCheckpointId: null,
   activeLessonId: null,
 
   hydrate() {
@@ -204,6 +207,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       notice: null,
       showSessionResult: false,
       pendingSessionResult: false,
+      pendingCheckpointId: null,
       activeLessonId: null,
     })
   },
@@ -386,7 +390,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
     else vibrate(get().settings.haptics, 8)
 
-    // changed by Cursor: artifacts sit after the answered question; SessionResult every 7
+    // changed by Cursor: artifacts after question; NAILED IT checkpoint every 7 answers
     if (unlockedArtifactId) {
       get().insertAfterAnswerResult(questionId, {
         kind: 'artifact-unlock',
@@ -403,7 +407,28 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
 
     const resultEvery = Math.max(1, get().settings.sessionResultEvery)
     if (get().answersSinceSessionResult >= resultEvery) {
-      set({ answersSinceSessionResult: 0, pendingSessionResult: true })
+      const state = get()
+      const recentIds = state.session.questionIds.slice(-resultEvery)
+      const checkpointXp = recentIds.reduce((sum, id) => {
+        const answer = state.answers[id]
+        const q = getQuestion(id)
+        if (!answer || answer.skipped || !answer.correct || !answer.rewarded || !q) return sum
+        return sum + q.xp
+      }, 0)
+      const stretchCorrect = recentIds.filter(id => state.answers[id]?.correct && !state.answers[id]?.skipped)
+        .length
+      const checkpointId = `feed-cp-${questionId}-${Date.now()}`
+      get().insertAfterAnswerResult(questionId, {
+        kind: 'checkpoint-result',
+        id: checkpointId,
+        combo: state.stats.streak > 0 ? state.stats.streak : stretchCorrect,
+        xp: checkpointXp,
+      })
+      set({
+        answersSinceSessionResult: 0,
+        pendingCheckpointId: checkpointId,
+        pendingSessionResult: false,
+      })
     }
 
     get().persist()
@@ -572,7 +597,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   },
 
   closeSessionResult(continueScrolling = true) {
-    set({ showSessionResult: false, pendingSessionResult: false })
+    set({ showSessionResult: false, pendingSessionResult: false, pendingCheckpointId: null })
     if (!continueScrolling) {
       get().startFreshSession()
     } else {
@@ -588,6 +613,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       answersSinceSessionResult: 0,
       showSessionResult: false,
       pendingSessionResult: false,
+      pendingCheckpointId: null,
     })
     get().persist()
   },
@@ -672,8 +698,13 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       feeds: {},
       notice: null,
       showSessionResult: false,
+      pendingCheckpointId: null,
     })
     get().persist()
+  },
+
+  clearPendingCheckpoint() {
+    set({ pendingCheckpointId: null })
   },
 }))
 
