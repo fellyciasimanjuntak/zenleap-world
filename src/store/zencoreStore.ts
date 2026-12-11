@@ -197,7 +197,12 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (existing) return existing
     const { curiosityEveryMin, curiosityEveryMax } = get().settings
     const feed = buildFeedForSubject(subject, curiosityEveryMin, curiosityEveryMax)
-    set(s => ({ feeds: { ...s.feeds, [subject]: feed } }))
+    // Defer store write so React render paths never setState mid-render.
+    queueMicrotask(() => {
+      if (!get().feeds[subject]) {
+        set(s => ({ feeds: { ...s.feeds, [subject]: feed } }))
+      }
+    })
     return feed
   },
 

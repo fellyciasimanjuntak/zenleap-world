@@ -1,5 +1,5 @@
 // changed by Cursor: vertical snap feed with subject swipe + curiosity ownership
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   getArtifact,
   getCuriosityBreak,
@@ -31,10 +31,13 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const settings = useZenCore(s => s.settings)
   const combo = useZenCore(s => s.stats.streak)
 
-  const feed = useMemo(
-    () => ensureFeed(activeSubject),
-    [activeSubject, ensureFeed, settings.curiosityEveryMin, settings.curiosityEveryMax],
-  )
+  const feedFromStore = useZenCore(s => s.feeds[activeSubject])
+  const [localFeed, setLocalFeed] = useState(() => ensureFeed(activeSubject))
+  useEffect(() => {
+    const next = ensureFeed(activeSubject)
+    setLocalFeed(next)
+  }, [activeSubject, ensureFeed, settings.curiosityEveryMin, settings.curiosityEveryMax])
+  const feed = feedFromStore ?? localFeed
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [carouselLocked, setCarouselLocked] = useState(false)
   const gesture = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)

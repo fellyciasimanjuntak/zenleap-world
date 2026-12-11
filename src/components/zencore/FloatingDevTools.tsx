@@ -53,9 +53,14 @@ export function FloatingDevTools({
     setPos({ x, y })
   }
   function onPointerUp() {
-    const moved = drag.current?.moved
-    drag.current = null
-    if (!moved) setOpen(v => !v)
+    // Keep drag state until click so we can suppress toggle after dragging.
+    window.setTimeout(() => {
+      drag.current = null
+    }, 0)
+  }
+  function onFabClick() {
+    if (drag.current?.moved) return
+    setOpen(v => !v)
   }
 
   function simulate(correct: boolean) {
@@ -89,6 +94,7 @@ export function FloatingDevTools({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onClick={onFabClick}
       >
         {'</>'}
       </button>
