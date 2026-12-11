@@ -1,0 +1,546 @@
+// changed by Cursor: ZenCore persistence — session, combo, artifact notices (separate from worldStore)
+import { create } from 'zustand'
+import { mockZenCoreAdapter } from '../data/zencore/adapter'
+import { artifacts, buildFeedForSubject } from '../data/zencore/feed'
+import { worldDiscoveries } from '../data/zencore/worldArtifacts'
+import type {
+  AnswerRecord,
+  ArtifactNotice,
+  FeedItem,
+  LearningStats,
+  SessionSnapshot,
+  SubjectId,
+  UserSettings,
+} from '../data/zencore/types'
+import type { ThemeId } from '../theme/tokens'
+
+const STORAGE_KEY = 'zencore-brain-feed-v2'
+
+type Persisted = {
+  answers: Record<string, AnswerRecord>
+  savedFactIds: string[]
+  unlockedArtifactIds: string[]
+  unlockedDiscoveryIds: string[]
+  viewedFactIds: string[]
+  feedIndex: Partial<Record<SubjectId, number>>
+  activeSubject: SubjectId
+  stats: LearningStats
+  settings: UserSettings
+  session: SessionSnapshot
+  answersSinceNotify: number
+}
+
+type ZenCoreStore = Persisted & {
+  feeds: Partial<Record<SubjectId, FeedItem[]>>
+  notice: ArtifactNotice | null
+  showSessionResult: boolean
+  hydrate: () => void
+  persist: () => void
+  setSubject: (subject: SubjectId) => void
+  setFeedIndex: (subject: SubjectId, index: number) => void
+  ensureFeed: (subject: SubjectId) => FeedItem[]
+  rebuildFeeds: () => void
+  submitAnswer: (input: {
+    questionId: string
+    selectedOptionIds?: string[]
+    numericAnswer?: number
+  }) => {
+    correct: boolean
+    explanation: string
+    xp: number
+    alreadyRewarded: boolean
+    combo: number
+    unlockedArtifactId?: string
+  }
+  skipQuestion: (questionId: string) => void
+  toggleSaveFact: (factId: string) => void
+  markFactViewed: (factId: string) => void
+  unlockArtifact: (artifactId: string) => boolean
+  triggerArtifactNotice: (forceInspect?: boolean) => void
+  dismissNotice: () => void
+  openSessionResult: () => void
+  closeSessionResult: (continueScrolling?: boolean) => void
+  startFreshSession: () => void
+  updateSettings: (patch: Partial<UserSettings>) => void
+  setMockLevel: (level: number) => void
+  adjustXp: (delta: number) => void
+  setCombo: (combo: number) => void
+  injectCuriosity: () => void
+  resetProgress: () => void
+}
+
+const defaultStats = (): LearningStats => ({
+  level: 1,
+  xp: 0,
+  answered: 0,
+  correct: 0,
+  skipped: 0,
+  streak: 0,
+  bestStreak: 0,
+  subjectCorrect: {},
+  subjectAnswered: {},
+})
+
+const defaultSettings = (): UserSettings => ({
+  themeId: 'default',
+  sound: true,
+  haptics: true,
+  reducedMotion: false,
+  curiosityEveryMin: 5,
+  curiosityEveryMax: 8,
+  artifactNotifyEvery: 2,
+  demoMode: true,
+})
+
+const freshSession = (): SessionSnapshot => ({
+  startedAt: Date.now(),
+  endedAt: null,
+  questionIds: [],
+  correctIds: [],
+  incorrectIds: [],
+  xpEarned: 0,
+  highestCombo: 0,
+  viewedFactIds: [],
+  savedFactIds: [],
+  unlockedDiscoveryIds: [],
+})
+
+function levelFromXp(xp: number) {
+  return Math.max(1, Math.floor(xp / 120) + 1)
+}
+
+function emptyPersisted(): Persisted {
+  return {
+    answers: {},
+    savedFactIds: [],
+    unlockedArtifactIds: [],
+    unlockedDiscoveryIds: [],
+    viewedFactIds: [],
+    feedIndex: { 'for-you': 0 },
+    activeSubject: 'for-you',
+    stats: defaultStats(),
+    settings: defaultSettings(),
+    session: freshSession(),
+    answersSinceNotify: 0,
+  }
+}
+
+function loadPersisted(): Persisted {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return emptyPersisted()
+    const parsed = JSON.parse(raw) as Partial<Persisted>
+    return {
+      ...emptyPersisted(),
+      ...parsed,
+      stats: { ...defaultStats(), ...parsed.stats },
+      settings: { ...defaultSettings(), ...parsed.settings },
+      session: { ...freshSession(), ...parsed.session, endedAt: parsed.session?.endedAt ?? null },
+    }
+  } catch {
+    return emptyPersisted()
+  }
+}
+
+function vibrate(enabled: boolean, pattern: number | number[] = 12) {
+  if (!enabled || typeof navigator === 'undefined' || !navigator.vibrate) return
+  navigator.vibrate(pattern)
+}
+
+function nextDiscovery(unlocked: string[]) {
+  const set = new Set(unlocked)
+  return worldDiscoveries.find(d => !set.has(d.id)) ?? null
+}
+
+export const useZenCore = create<ZenCoreStore>((set, get) => ({
+  ...loadPersisted(),
+  feeds: {},
+  notice: null,
+  showSessionResult: false,
+
+  hydrate() {
+    const data = loadPersisted()
+    set({ ...data, feeds: {}, notice: null, showSessionResult: false })
+  },
+
+  persist() {
+    const s = get()
+    const payload: Persisted = {
+      answers: s.answers,
+      savedFactIds: s.savedFactIds,
+      unlockedArtifactIds: s.unlockedArtifactIds,
+      unlockedDiscoveryIds: s.unlockedDiscoveryIds,
+      viewedFactIds: s.viewedFactIds,
+      feedIndex: s.feedIndex,
+      activeSubject: s.activeSubject,
+      stats: s.stats,
+      settings: s.settings,
+      session: s.session,
+      answersSinceNotify: s.answersSinceNotify,
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+  },
+
+  setSubject(subject) {
+    set({ activeSubject: subject })
+    get().ensureFeed(subject)
+    get().persist()
+  },
+
+  setFeedIndex(subject, index) {
+    set(s => ({ feedIndex: { ...s.feedIndex, [subject]: Math.max(0, index) } }))
+    get().persist()
+  },
+
+  ensureFeed(subject) {
+    const existing = get().feeds[subject]
+    if (existing) return existing
+    const { curiosityEveryMin, curiosityEveryMax } = get().settings
+    const feed = buildFeedForSubject(subject, curiosityEveryMin, curiosityEveryMax)
+    set(s => ({ feeds: { ...s.feeds, [subject]: feed } }))
+    return feed
+  },
+
+  rebuildFeeds() {
+    set({ feeds: {} })
+    get().ensureFeed(get().activeSubject)
+  },
+
+  submitAnswer({ questionId, selectedOptionIds, numericAnswer }) {
+    const existing = get().answers[questionId]
+    const scored = mockZenCoreAdapter.scoreAnswer({ questionId, selectedOptionIds, numericAnswer })
+    const alreadyRewarded = Boolean(existing?.rewarded)
+
+    if (existing && !existing.skipped) {
+      return {
+        correct: existing.correct,
+        explanation: scored.explanation,
+        xp: 0,
+        alreadyRewarded: true,
+        combo: get().stats.streak,
+      }
+    }
+
+    const question = mockZenCoreAdapter.getQuestion(questionId)
+    const record: AnswerRecord = {
+      questionId,
+      selectedOptionIds,
+      numericAnswer,
+      correct: scored.correct,
+      answeredAt: Date.now(),
+      rewarded: !alreadyRewarded && scored.correct,
+      skipped: false,
+    }
+
+    let unlockedArtifactId: string | undefined
+    let combo = 0
+
+    set(s => {
+      const stats = { ...s.stats }
+      stats.answered += 1
+      if (question) {
+        stats.subjectAnswered = {
+          ...stats.subjectAnswered,
+          [question.subject]: (stats.subjectAnswered[question.subject] ?? 0) + 1,
+        }
+      }
+      if (scored.correct) {
+        stats.correct += 1
+        stats.streak += 1
+        stats.bestStreak = Math.max(stats.bestStreak, stats.streak)
+        if (!alreadyRewarded) {
+          stats.xp += scored.xp
+          stats.level = levelFromXp(stats.xp)
+        }
+        if (question) {
+          stats.subjectCorrect = {
+            ...stats.subjectCorrect,
+            [question.subject]: (stats.subjectCorrect[question.subject] ?? 0) + 1,
+          }
+        }
+      } else {
+        stats.streak = 0
+      }
+      combo = stats.streak
+
+      const unlockedArts = new Set(s.unlockedArtifactIds)
+      if (scored.correct && scored.artifactId && !unlockedArts.has(scored.artifactId)) {
+        unlockedArts.add(scored.artifactId)
+        unlockedArtifactId = scored.artifactId
+        if (scored.artifactId === 'euclid-elements' && !unlockedArts.has('geometric-instruments')) {
+          unlockedArts.add('geometric-instruments')
+        }
+      }
+
+      const session = { ...s.session }
+      if (!session.questionIds.includes(questionId)) session.questionIds = [...session.questionIds, questionId]
+      if (scored.correct) {
+        if (!session.correctIds.includes(questionId)) session.correctIds = [...session.correctIds, questionId]
+        if (!alreadyRewarded) session.xpEarned += scored.xp
+      } else if (!session.incorrectIds.includes(questionId)) {
+        session.incorrectIds = [...session.incorrectIds, questionId]
+      }
+      session.highestCombo = Math.max(session.highestCombo, stats.streak)
+      if (unlockedArtifactId && !session.unlockedDiscoveryIds.includes(unlockedArtifactId)) {
+        session.unlockedDiscoveryIds = [...session.unlockedDiscoveryIds, unlockedArtifactId]
+      }
+
+      return {
+        answers: { ...s.answers, [questionId]: record },
+        stats,
+        unlockedArtifactIds: [...unlockedArts],
+        session,
+        answersSinceNotify: s.answersSinceNotify + 1,
+      }
+    })
+
+    if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
+    else vibrate(get().settings.haptics, 8)
+
+    const every = Math.max(1, get().settings.artifactNotifyEvery)
+    if (get().answersSinceNotify >= every) {
+      get().triggerArtifactNotice()
+      set({ answersSinceNotify: 0 })
+    }
+
+    get().persist()
+    return {
+      correct: scored.correct,
+      explanation: scored.explanation,
+      xp: alreadyRewarded ? 0 : scored.xp,
+      alreadyRewarded,
+      combo,
+      unlockedArtifactId,
+    }
+  },
+
+  skipQuestion(questionId) {
+    const existing = get().answers[questionId]
+    if (existing && !existing.skipped) return
+    set(s => ({
+      answers: {
+        ...s.answers,
+        [questionId]: {
+          questionId,
+          correct: false,
+          answeredAt: Date.now(),
+          rewarded: false,
+          skipped: true,
+        },
+      },
+      stats: { ...s.stats, skipped: s.stats.skipped + 1, streak: 0 },
+    }))
+    get().persist()
+  },
+
+  toggleSaveFact(factId) {
+    set(s => {
+      const saved = new Set(s.savedFactIds)
+      const wasSaved = saved.has(factId)
+      if (wasSaved) saved.delete(factId)
+      else saved.add(factId)
+      const viewed = new Set(s.viewedFactIds)
+      viewed.add(factId)
+      const session = { ...s.session }
+      if (!wasSaved && !session.savedFactIds.includes(factId)) {
+        session.savedFactIds = [...session.savedFactIds, factId]
+      }
+      if (!session.viewedFactIds.includes(factId)) {
+        session.viewedFactIds = [...session.viewedFactIds, factId]
+      }
+      return {
+        savedFactIds: [...saved],
+        viewedFactIds: [...viewed],
+        session,
+      }
+    })
+    get().persist()
+  },
+
+  markFactViewed(factId) {
+    set(s => {
+      if (s.viewedFactIds.includes(factId)) return s
+      const session = { ...s.session }
+      if (!session.viewedFactIds.includes(factId)) session.viewedFactIds = [...session.viewedFactIds, factId]
+      return {
+        viewedFactIds: [...s.viewedFactIds, factId],
+        session,
+      }
+    })
+    get().persist()
+  },
+
+  unlockArtifact(artifactId) {
+    const exists = artifacts.some(a => a.id === artifactId) || worldDiscoveries.some(d => d.id === artifactId)
+    if (!exists) return false
+    const already =
+      get().unlockedArtifactIds.includes(artifactId) || get().unlockedDiscoveryIds.includes(artifactId)
+    if (already) return false
+    set(s => ({
+      unlockedArtifactIds: artifacts.some(a => a.id === artifactId)
+        ? [...s.unlockedArtifactIds, artifactId]
+        : s.unlockedArtifactIds,
+      unlockedDiscoveryIds: [...s.unlockedDiscoveryIds, artifactId],
+      session: {
+        ...s.session,
+        unlockedDiscoveryIds: s.session.unlockedDiscoveryIds.includes(artifactId)
+          ? s.session.unlockedDiscoveryIds
+          : [...s.session.unlockedDiscoveryIds, artifactId],
+      },
+    }))
+    get().persist()
+    return true
+  },
+
+  triggerArtifactNotice(forceInspect = false) {
+    const unlocked = get().unlockedDiscoveryIds
+    const next = forceInspect ? null : nextDiscovery(unlocked)
+    if (next) {
+      set(s => ({
+        unlockedDiscoveryIds: [...s.unlockedDiscoveryIds, next.id],
+        unlockedArtifactIds: artifacts.some(a => a.id === next.id)
+          ? s.unlockedArtifactIds.includes(next.id)
+            ? s.unlockedArtifactIds
+            : [...s.unlockedArtifactIds, next.id]
+          : s.unlockedArtifactIds,
+        session: {
+          ...s.session,
+          unlockedDiscoveryIds: s.session.unlockedDiscoveryIds.includes(next.id)
+            ? s.session.unlockedDiscoveryIds
+            : [...s.session.unlockedDiscoveryIds, next.id],
+        },
+        notice: {
+          id: `notice-${Date.now()}`,
+          discoveryId: next.id,
+          title: 'Knowledge discovered',
+          subtitle: next.name,
+          mode: 'unlock',
+          createdAt: Date.now(),
+        },
+      }))
+      vibrate(get().settings.haptics, [12, 40, 12])
+    } else {
+      const pool = worldDiscoveries
+      const pick = pool[Math.floor(Date.now() / 1000) % pool.length]
+      set({
+        notice: {
+          id: `notice-${Date.now()}`,
+          discoveryId: pick.id,
+          title: 'Inspect discovery',
+          subtitle: pick.name,
+          mode: 'inspect',
+          createdAt: Date.now(),
+        },
+      })
+    }
+    get().persist()
+  },
+
+  dismissNotice() {
+    set({ notice: null })
+  },
+
+  openSessionResult() {
+    set(s => ({
+      showSessionResult: true,
+      session: { ...s.session, endedAt: Date.now() },
+    }))
+    get().persist()
+  },
+
+  closeSessionResult(continueScrolling = true) {
+    set({ showSessionResult: false })
+    if (!continueScrolling) {
+      get().startFreshSession()
+    } else {
+      set(s => ({ session: { ...s.session, endedAt: null } }))
+    }
+    get().persist()
+  },
+
+  startFreshSession() {
+    set({
+      session: freshSession(),
+      answersSinceNotify: 0,
+      showSessionResult: false,
+    })
+    get().persist()
+  },
+
+  updateSettings(patch) {
+    set(s => ({ settings: { ...s.settings, ...patch } }))
+    if (
+      patch.curiosityEveryMin !== undefined ||
+      patch.curiosityEveryMax !== undefined
+    ) {
+      get().rebuildFeeds()
+    }
+    get().persist()
+  },
+
+  setMockLevel(level) {
+    const xp = Math.max(0, (Math.max(1, level) - 1) * 120)
+    set(s => ({ stats: { ...s.stats, level: Math.max(1, level), xp } }))
+    get().persist()
+  },
+
+  adjustXp(delta) {
+    set(s => {
+      const xp = Math.max(0, s.stats.xp + delta)
+      return { stats: { ...s.stats, xp, level: levelFromXp(xp) } }
+    })
+    get().persist()
+  },
+
+  setCombo(combo) {
+    set(s => ({
+      stats: {
+        ...s.stats,
+        streak: Math.max(0, combo),
+        bestStreak: Math.max(s.stats.bestStreak, combo),
+      },
+      session: { ...s.session, highestCombo: Math.max(s.session.highestCombo, combo) },
+    }))
+    get().persist()
+  },
+
+  injectCuriosity() {
+    const subject = get().activeSubject
+    const feed = [...get().ensureFeed(subject)]
+    const breaks = feed.filter(i => i.kind === 'curiosity')
+    if (!breaks.length) return
+    const idx = get().feedIndex[subject] ?? 0
+    const pick = breaks[idx % breaks.length]
+    const next = [...feed]
+    next.splice(Math.min(idx + 1, next.length), 0, {
+      ...pick,
+      id: `feed-c-inject-${Date.now()}`,
+    })
+    set(s => ({ feeds: { ...s.feeds, [subject]: next } }))
+  },
+
+  resetProgress() {
+    const settings = get().settings
+    set({
+      ...emptyPersisted(),
+      settings,
+      feeds: {},
+      notice: null,
+      showSessionResult: false,
+    })
+    get().persist()
+  },
+}))
+
+export function accuracyPercent(stats: LearningStats) {
+  if (!stats.answered) return 0
+  return Math.round((stats.correct / stats.answered) * 100)
+}
+
+export function sessionAccuracy(session: SessionSnapshot) {
+  const total = session.correctIds.length + session.incorrectIds.length
+  if (!total) return 0
+  return Math.round((session.correctIds.length / total) * 100)
+}
+
+export type { ThemeId }
