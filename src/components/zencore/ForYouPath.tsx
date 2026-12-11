@@ -94,18 +94,28 @@ export function ForYouPath({
                 const unlocked = isSkillUnlocked(skill.id)
                 const done = skillProgress(skill, answers)
                 const selected = safeSelected?.id === skill.id
+                const complete = done.pct >= 100
                 const side = i % 2 === 0 ? 'left' : 'right'
+                const gem = ['◆', '●', '▲'][i % 3]
                 return (
                   <li key={skill.id} className={`side-${side}`}>
                     <button
                       type="button"
-                      className={`zc-skill-bubble ${unlocked ? 'is-unlocked' : 'is-locked'} ${done.pct >= 100 ? 'is-done' : ''} ${selected ? 'is-selected' : ''}`}
+                      className={`zc-skill-bubble ${unlocked ? 'is-unlocked' : 'is-locked'} ${complete ? 'is-done' : 'is-todo'} ${selected ? 'is-selected' : ''}`}
                       disabled={!unlocked}
                       onClick={() => unlocked && setSelectedSkillId(skill.id)}
                       aria-pressed={selected}
                     >
+                      <span className="zc-skill-bubble__glow" aria-hidden="true" />
+                      {!complete && unlocked && (
+                        <span className="zc-skill-bubble__gem" aria-hidden="true">
+                          {gem}
+                        </span>
+                      )}
                       <span className="zc-skill-bubble__disc">
-                        {done.pct >= 100 ? '✓' : skill.letter}
+                        <span className="zc-skill-bubble__face">
+                          {complete ? '✓' : unlocked ? '' : '🔒'}
+                        </span>
                       </span>
                     </button>
                     <span className="zc-skill-bubble__title">{skill.title}</span>
