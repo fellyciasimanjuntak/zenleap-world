@@ -1,7 +1,7 @@
 // changed by Cursor: ZenCore persistence — session, combo, artifact notices (separate from worldStore)
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
-import { artifacts, buildFeedForSubject, buildLessonReviewFeed } from '../data/zencore/feed'
+import { artifacts, buildFeedForSubject, buildLessonReviewFeed, getQuestion } from '../data/zencore/feed'
 import { getLesson, getSkill } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
@@ -38,6 +38,7 @@ type ZenCoreStore = Persisted & {
   notice: ArtifactNotice | null
   showSessionResult: boolean
   pendingSessionResult: boolean
+  pendingCheckpointId: string | null
   activeLessonId: string | null
   hydrate: () => void
   persist: () => void
@@ -69,6 +70,7 @@ type ZenCoreStore = Persisted & {
   openSessionResult: () => void
   closeSessionResult: (continueScrolling?: boolean) => void
   startFreshSession: () => void
+  clearPendingCheckpoint: () => void
   updateSettings: (patch: Partial<UserSettings>) => void
   setMockLevel: (level: number) => void
   adjustXp: (delta: number) => void
@@ -78,12 +80,29 @@ type ZenCoreStore = Persisted & {
   resetProgress: () => void
 }
 
+// changed by Cursor: artifacts after question; checkpoint sits right before next question
 function spliceAfterAnswerResult(feed: FeedItem[], questionId: string, item: FeedItem): FeedItem[] {
   if (feed.some(f => f.id === item.id)) return feed
-  const resultIdx = feed.findIndex(f => f.kind === 'answer-result' && f.questionId === questionId)
-  if (resultIdx < 0) return feed
-  let insertAt = resultIdx + 1
-  // Keep artifacts immediately after result, before curiosity / next question.
+  const questionIdx = feed.findIndex(f => f.kind === 'question' && f.questionId === questionId)
+  if (questionIdx < 0) return feed
+
+  // NAILED IT route: … → checkpoint → next question (scroll straight into practice)
+  if (item.kind === 'checkpoint-result') {
+    let nextQuestionAt = -1
+    for (let i = questionIdx + 1; i < feed.length; i++) {
+      if (feed[i].kind === 'question') {
+        nextQuestionAt = i
+        break
+      }
+    }
+    const insertAt = nextQuestionAt >= 0 ? nextQuestionAt : feed.length
+    const next = [...feed]
+    next.splice(insertAt, 0, item)
+    return next
+  }
+
+  let insertAt = questionIdx + 1
+  // Keep artifacts immediately after the answered question, before curiosity / next question.
   while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') {
     const existing = feed[insertAt]
     if (
@@ -192,6 +211,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   notice: null,
   showSessionResult: false,
   pendingSessionResult: false,
+  pendingCheckpointId: null,
   activeLessonId: null,
 
   hydrate() {
@@ -203,6 +223,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       notice: null,
       showSessionResult: false,
       pendingSessionResult: false,
+      pendingCheckpointId: null,
       activeLessonId: null,
     })
   },
@@ -239,12 +260,14 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
 
   ensureFeed(subject) {
     const existing = get().feeds[subject]
-    if (existing) return existing
+    // Rebuild stale feeds that still embed per-answer result pages.
+    if (existing && !existing.some(f => f.kind === 'answer-result')) return existing
     const { curiosityEveryMin, curiosityEveryMax } = get().settings
     const feed = buildFeedForSubject(subject, curiosityEveryMin, curiosityEveryMax)
     // Defer store write so React render paths never setState mid-render.
     queueMicrotask(() => {
-      if (!get().feeds[subject]) {
+      const current = get().feeds[subject]
+      if (!current || current.some(f => f.kind === 'answer-result')) {
         set(s => ({ feeds: { ...s.feeds, [subject]: feed } }))
       }
     })
@@ -383,7 +406,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
     else vibrate(get().settings.haptics, 8)
 
-    // changed by Cursor: new artifacts appear as feed cards right after this result page
+    // changed by Cursor: artifacts after question; NAILED IT checkpoint every 7 answers
     if (unlockedArtifactId) {
       get().insertAfterAnswerResult(questionId, {
         kind: 'artifact-unlock',
@@ -400,7 +423,28 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
 
     const resultEvery = Math.max(1, get().settings.sessionResultEvery)
     if (get().answersSinceSessionResult >= resultEvery) {
-      set({ answersSinceSessionResult: 0, pendingSessionResult: true })
+      const state = get()
+      const recentIds = state.session.questionIds.slice(-resultEvery)
+      const checkpointXp = recentIds.reduce((sum, id) => {
+        const answer = state.answers[id]
+        const q = getQuestion(id)
+        if (!answer || answer.skipped || !answer.correct || !answer.rewarded || !q) return sum
+        return sum + q.xp
+      }, 0)
+      const stretchCorrect = recentIds.filter(id => state.answers[id]?.correct && !state.answers[id]?.skipped)
+        .length
+      const checkpointId = `feed-cp-${questionId}-${Date.now()}`
+      get().insertAfterAnswerResult(questionId, {
+        kind: 'checkpoint-result',
+        id: checkpointId,
+        combo: state.stats.streak > 0 ? state.stats.streak : stretchCorrect,
+        xp: checkpointXp,
+      })
+      set({
+        answersSinceSessionResult: 0,
+        pendingCheckpointId: checkpointId,
+        pendingSessionResult: false,
+      })
     }
 
     get().persist()
@@ -527,7 +571,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
             ? s.session.unlockedDiscoveryIds
             : [...s.session.unlockedDiscoveryIds, next.id],
         },
-        // Feed card after result is the primary surface; toast only as light backup.
+        // Feed card after the answered question is the primary surface; toast only as light backup.
         notice: null,
       }))
       if (anchorId) {
@@ -569,7 +613,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   },
 
   closeSessionResult(continueScrolling = true) {
-    set({ showSessionResult: false, pendingSessionResult: false })
+    set({ showSessionResult: false, pendingSessionResult: false, pendingCheckpointId: null })
     if (!continueScrolling) {
       get().startFreshSession()
     } else {
@@ -585,6 +629,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       answersSinceSessionResult: 0,
       showSessionResult: false,
       pendingSessionResult: false,
+      pendingCheckpointId: null,
     })
     get().persist()
   },
@@ -633,11 +678,22 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (!breaks.length) return
     const idx = get().feedIndex[subject] ?? 0
     const pick = breaks[idx % breaks.length]
-    // Always place after an answer-result, never between unanswered practice cards.
+    // changed by Cursor: place after an answered question, never before unanswered practice.
     let anchor = idx
-    while (anchor >= 0 && feed[anchor]?.kind !== 'answer-result') anchor -= 1
+    while (anchor >= 0) {
+      const item = feed[anchor]
+      if (
+        item?.kind === 'question' &&
+        get().answers[item.questionId]
+      ) {
+        break
+      }
+      anchor -= 1
+    }
     if (anchor < 0) {
-      anchor = feed.findIndex(f => f.kind === 'answer-result')
+      anchor = feed.findIndex(
+        f => f.kind === 'question' && get().answers[f.questionId],
+      )
     }
     if (anchor < 0) return
     let insertAt = anchor + 1
@@ -658,8 +714,13 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       feeds: {},
       notice: null,
       showSessionResult: false,
+      pendingCheckpointId: null,
     })
     get().persist()
+  },
+
+  clearPendingCheckpoint() {
+    set({ pendingCheckpointId: null })
   },
 }))
 

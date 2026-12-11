@@ -1,15 +1,18 @@
-// changed by Cursor: answer-only card; single/numeric instant; submit only for multiple
+// changed by Cursor: inline explanation after answer; no per-answer result page
 import { useState } from 'react'
 import type { AnswerRecord, Question } from '../../data/zencore/types'
+import { InlineAnswerFeedback } from './InlineAnswerFeedback'
 
 export function QuestionCard({
   question,
   answer,
+  combo = 0,
   onSubmit,
   onSkip,
 }: {
   question: Question
   answer?: AnswerRecord
+  combo?: number
   onSubmit: (input: { selectedOptionIds?: string[]; numericAnswer?: number }) => void
   onSkip: () => void
 }) {
@@ -51,11 +54,16 @@ export function QuestionCard({
         <div className="zc-options" role="group" aria-label="Answer choices">
           {question.options.map(option => {
             const isSelected = selected.includes(option.id)
+            const isCorrectChoice = locked && question.correctOptionIds?.includes(option.id)
+            const isWrongPick = locked && isSelected && !isCorrectChoice
+            let state = isSelected ? 'is-selected' : ''
+            if (isCorrectChoice) state = 'is-correct'
+            else if (isWrongPick) state = 'is-wrong'
             return (
               <button
                 key={option.id}
                 type="button"
-                className={`zc-option ${isSelected ? 'is-selected' : ''}`}
+                className={`zc-option ${state}`}
                 disabled={locked}
                 onClick={() => toggleOption(option.id)}
               >
@@ -114,7 +122,22 @@ export function QuestionCard({
         </div>
       )}
 
-      {locked && <p className="zc-feedback__hint">Swipe up to see the explanation</p>}
+      {locked && answer && !answer.skipped && (
+        <InlineAnswerFeedback
+          correct={answer.correct}
+          explanation={question.explanation}
+          xp={answer.rewarded ? question.xp : 0}
+          combo={answer.correct ? Math.max(combo, 1) : 0}
+          alreadyRewarded={answer.correct && !answer.rewarded}
+        />
+      )}
+      {locked && answer?.skipped && (
+        <div className="zc-feedback is-incorrect" role="status">
+          <div className="zc-feedback__title">Skipped</div>
+          <p>{question.explanation}</p>
+          <p className="zc-feedback__hint">Swipe up for the next card</p>
+        </div>
+      )}
     </article>
   )
 }
