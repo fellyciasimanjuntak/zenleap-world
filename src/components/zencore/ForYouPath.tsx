@@ -1,10 +1,9 @@
-// changed by Cursor: Brilliant zigzag path — unit=lesson, circles=skills, progress above Practice
+// changed by Cursor: Brilliant winding path — unit pills + zigzag skills, label always right
 import { useMemo, useState } from 'react'
 import {
   allSkills,
   getLesson,
   getSkill,
-  lessonProgress,
   pathSubjects,
   skillProgress,
   subjectPaths,
@@ -12,6 +11,8 @@ import {
 import { subjectTabs } from '../../data/zencore/subjects'
 import type { SubjectId } from '../../data/zencore/types'
 import { useZenCore } from '../../store/zencoreStore'
+
+const ZIG_STEPS = 5
 
 export function ForYouPath({
   onReviewLesson,
@@ -37,9 +38,10 @@ export function ForYouPath({
     return skillProgress(prev, answers).pct >= 50 || skillProgress(prev, answers).done > 0
   }
 
-  // Keep first unlocked skill selected when subject changes.
   const safeSelected =
     selectedSkill && skills.some(s => s.id === selectedSkill.id) ? selectedSkill : skills[0]
+
+  let zigCursor = 0
 
   return (
     <section className="zc-foryou-path zc-foryou-path--brilliant">
@@ -73,31 +75,27 @@ export function ForYouPath({
         })}
       </div>
 
-      {selectedLesson && (
-        <button type="button" className="zc-unit-card" onClick={() => onReviewLesson(selectedLesson.id)}>
-          <span className="zc-unit-card__eyebrow">Lesson {selectedLesson.index}</span>
-          <strong>{selectedLesson.title}</strong>
-          <em>{selectedLesson.blurb}</em>
-          <span className="zc-muted">Unit progress {lessonProgress(selectedLesson, answers).pct}%</span>
-        </button>
-      )}
-
       <div className="zc-brilliant-path" aria-label="Skill path">
         {lessons.map(lesson => (
           <div key={lesson.id} className="zc-brilliant-unit">
-            <div className="zc-brilliant-unit__label">
-              <span>Lesson {lesson.index}</span>
+            <button
+              type="button"
+              className="zc-unit-pill"
+              onClick={() => onReviewLesson(lesson.id)}
+            >
+              <span>Unit {lesson.index}</span>
               <strong>{lesson.title}</strong>
-            </div>
+            </button>
             <ol className="zc-brilliant-skills">
               {lesson.skills.map((skill, i) => {
                 const unlocked = isSkillUnlocked(skill.id)
                 const done = skillProgress(skill, answers)
                 const selected = safeSelected?.id === skill.id
                 const complete = done.pct >= 100
-                const side = i % 2 === 0 ? 'left' : 'right'
+                const zig = zigCursor % ZIG_STEPS
+                zigCursor += 1
                 return (
-                  <li key={skill.id} className={`side-${side}`}>
+                  <li key={skill.id} className={`zc-skill-row zig-${zig}`}>
                     <button
                       type="button"
                       className={`zc-skill-bubble ${unlocked ? 'is-unlocked' : 'is-locked'} ${complete ? 'is-done' : 'is-todo'} ${selected ? 'is-selected' : ''}`}
@@ -105,7 +103,6 @@ export function ForYouPath({
                       onClick={() => unlocked && setSelectedSkillId(skill.id)}
                       aria-pressed={selected}
                     >
-                      {/* changed by Cursor: Brilliant node stack — glow, gem, white plate, thick disc */}
                       <span className="zc-skill-bubble__aura" aria-hidden="true" />
                       {!complete && (
                         <span className={`zc-skill-bubble__gem gem-${i % 3}`} aria-hidden="true">
@@ -116,9 +113,7 @@ export function ForYouPath({
                         <span className="zc-skill-bubble__plate" aria-hidden="true" />
                       )}
                       <span className="zc-skill-bubble__disc">
-                        <span className="zc-skill-bubble__face">
-                          {complete ? '✓' : ''}
-                        </span>
+                        <span className="zc-skill-bubble__face">{complete ? '✓' : ''}</span>
                       </span>
                     </button>
                     <span className="zc-skill-bubble__title">{skill.title}</span>
