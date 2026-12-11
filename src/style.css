@@ -789,14 +789,16 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
 }
 
 .zc-curiosity--photo { padding: 12px; }
+/* changed by Cursor: shrink break-insight image space */
 .zc-fact-card--photo {
-  grid-template-rows: minmax(46vh, 1fr) auto;
+  grid-template-rows: minmax(148px, 28vh) auto;
   height: 100%;
   padding: 0;
   overflow: hidden;
 }
 .zc-fact-card--photo .zc-fact-art {
-  min-height: 46vh;
+  min-height: 148px;
+  max-height: 28vh;
   border-radius: 18px 18px 0 0;
   position: relative;
   display: grid;
@@ -816,11 +818,11 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   color: #fff;
 }
 .zc-fact-art__motif {
-  font-size: clamp(64px, 18vw, 110px);
+  font-size: clamp(36px, 10vw, 56px);
   opacity: 0.85;
   filter: drop-shadow(0 10px 24px #0008);
 }
-.zc-fact-card__body { padding: 14px; display: grid; gap: 8px; }
+.zc-fact-card__body { padding: 14px; display: grid; gap: 8px; align-content: start; }
 .format-historical .zc-fact-art { background: linear-gradient(160deg, #6d5b3c, #2c2418 55%, color-mix(in srgb, var(--zc-primary) 35%, #171522)); }
 .format-diagram .zc-fact-art {
   background:

@@ -6,11 +6,13 @@ export function AnswerResultCard({
   answer,
   combo,
   onNext,
+  nextLabel = 'NEXT QUESTION',
 }: {
   question: Question
   answer?: AnswerRecord
   combo: number
   onNext?: () => void
+  nextLabel?: string
 }) {
   if (!answer) {
     return (
@@ -34,7 +36,7 @@ export function AnswerResultCard({
           <p className="zc-celebrate__xp">No XP this round</p>
         </div>
         <button type="button" className="zc-celebrate__cta" onClick={onNext}>
-          NEXT QUESTION <span aria-hidden="true">→</span>
+          {nextLabel} <span aria-hidden="true">→</span>
         </button>
       </section>
     )
@@ -81,7 +83,7 @@ export function AnswerResultCard({
       </div>
 
       <button type="button" className="zc-celebrate__cta" onClick={onNext}>
-        NEXT QUESTION <span aria-hidden="true">→</span>
+        {nextLabel} <span aria-hidden="true">→</span>
       </button>
     </section>
   )
