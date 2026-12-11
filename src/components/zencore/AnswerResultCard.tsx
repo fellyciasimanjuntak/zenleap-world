@@ -1,5 +1,7 @@
-// changed by Cursor: explanation lives on the next full-screen page after answering
+// changed by Cursor: explanation next page; occasional TikTok clip after answer
+import { pickAnswerVideo } from '../../data/zencore/videos'
 import type { AnswerRecord, Question } from '../../data/zencore/types'
+import { AnswerTikTokVideo } from './AnswerTikTokVideo'
 
 export function AnswerResultCard({
   question,
@@ -32,14 +34,19 @@ export function AnswerResultCard({
   }
 
   const correct = answer.correct
+  const clip = pickAnswerVideo(question)
   return (
-    <section className={`zc-answer-result ${correct ? 'is-correct' : 'is-incorrect'}`}>
+    <section className={`zc-answer-result ${correct ? 'is-correct' : 'is-incorrect'}${clip ? ' has-tiktok' : ''}`}>
       <p className="zc-kicker">{correct ? 'Correct' : 'Not quite'}</p>
       <div className="zc-answer-result__badges">
         {correct && answer.rewarded && <span className="zc-feedback__xp">+{question.xp} XP</span>}
         {correct && combo > 0 && <span className="zc-feedback__combo">Combo ×{combo}</span>}
         {correct && !answer.rewarded && <span className="zc-feedback__xp">Already counted</span>}
       </div>
+
+      {/* Video-first when a clip is attached so the TikTok frame is visible without scrolling. */}
+      {clip && <AnswerTikTokVideo video={clip} />}
+
       <h2>{question.prompt}</h2>
 
       {question.type !== 'numeric' && question.options && (
