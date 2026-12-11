@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
 import { artifacts, buildFeedForSubject, buildLessonReviewFeed } from '../data/zencore/feed'
-import { getLesson } from '../data/zencore/lessons'
+import { getLesson, getSkill } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
   AnswerRecord,
@@ -46,6 +46,7 @@ type ZenCoreStore = Persisted & {
   ensureFeed: (subject: SubjectId) => FeedItem[]
   rebuildFeeds: () => void
   startLessonReview: (lessonId: string) => void
+  startSkillPractice: (skillId: string) => void
   exitLessonReview: () => void
   submitAnswer: (input: {
     questionId: string
@@ -235,9 +236,22 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   startLessonReview(lessonId) {
     const lesson = getLesson(lessonId)
     if (!lesson) return
-    const feed = buildLessonReviewFeed(lesson.questionIds)
+    const feed = buildLessonReviewFeed(lesson.skills.flatMap(s => s.questionIds))
     set(s => ({
       activeLessonId: lessonId,
+      activeSubject: 'for-you',
+      lessonFeed: feed,
+      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+    }))
+    get().persist()
+  },
+
+  startSkillPractice(skillId) {
+    const skill = getSkill(skillId)
+    if (!skill) return
+    const feed = buildLessonReviewFeed(skill.questionIds)
+    set(s => ({
+      activeLessonId: skillId,
       activeSubject: 'for-you',
       lessonFeed: feed,
       feedIndex: { ...s.feedIndex, 'for-you': 0 },

@@ -6,7 +6,7 @@ import {
   getFact,
   getQuestion,
 } from '../../data/zencore/feed'
-import { getLesson } from '../../data/zencore/lessons'
+import { getLesson, getSkill } from '../../data/zencore/lessons'
 import { subjectTabs } from '../../data/zencore/subjects'
 import { useZenCore } from '../../store/zencoreStore'
 import { AnswerResultCard } from './AnswerResultCard'
@@ -38,6 +38,7 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const activeLessonId = useZenCore(s => s.activeLessonId)
   const lessonFeed = useZenCore(s => s.lessonFeed)
   const startLessonReview = useZenCore(s => s.startLessonReview)
+  const startSkillPractice = useZenCore(s => s.startSkillPractice)
   const exitLessonReview = useZenCore(s => s.exitLessonReview)
 
   const feedFromStore = useZenCore(s => s.feeds[activeSubject])
@@ -71,7 +72,11 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
         : (feedFromStore ?? localFeed)
 
   const showPath = activeSubject === 'for-you' && !activeLessonId
-  const lesson = activeLessonId ? getLesson(activeLessonId) : undefined
+  const skill = activeLessonId ? getSkill(activeLessonId) : undefined
+  const lesson = activeLessonId
+    ? getLesson(activeLessonId) ?? (skill ? getLesson(skill.lessonId) : undefined)
+    : undefined
+  const practiceTitle = skill?.title ?? lesson?.title
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [carouselLocked, setCarouselLocked] = useState(false)
@@ -260,13 +265,15 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
 
       {showPath ? (
         <div className="zc-path-scroll">
-          <ForYouPath onReviewLesson={startLessonReview} />
+          <ForYouPath onReviewLesson={startLessonReview} onPracticeSkill={startSkillPractice} />
         </div>
       ) : (
         <>
-          {lesson && (
+          {practiceTitle && (
             <div className="zc-lesson-banner">
-              <span>Review · {lesson.title}</span>
+              <span>
+                {skill ? 'Skill practice' : 'Lesson review'} · {practiceTitle}
+              </span>
             </div>
           )}
           <div

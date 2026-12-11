@@ -1281,3 +1281,200 @@ html[data-reduced-motion='true'] .zc-xp-burst { animation: none; opacity: 1; }
   font-size: 12px;
   font-weight: 700;
 }
+
+/* changed by Cursor: Brilliant zigzag path — lesson units + skill bubbles + practice sheet */
+.zc-foryou-path--brilliant {
+  padding-bottom: 180px;
+}
+.zc-unit-card {
+  margin: 0 16px 16px;
+  width: calc(100% - 32px);
+  text-align: left;
+  border-radius: 18px;
+  border: 2px solid var(--zc-primary);
+  background: var(--zc-card);
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+}
+.zc-unit-card__eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--zc-primary);
+}
+.zc-unit-card strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.zc-unit-card em {
+  font-style: normal;
+  color: var(--zc-text-secondary);
+  font-size: 13px;
+}
+.zc-brilliant-path {
+  padding: 8px 12px 24px;
+  display: grid;
+  gap: 22px;
+}
+.zc-brilliant-unit__label {
+  display: grid;
+  gap: 2px;
+  padding: 0 10px 10px;
+}
+.zc-brilliant-unit__label span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--zc-curiosity);
+}
+.zc-brilliant-unit__label strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+.zc-brilliant-skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 28px;
+  position: relative;
+}
+.zc-brilliant-skills::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  bottom: 24px;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zc-primary) 45%, var(--zc-border));
+}
+.zc-brilliant-skills li {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
+}
+.zc-brilliant-skills li.side-left .zc-skill-bubble { grid-column: 2; }
+.zc-brilliant-skills li.side-left .zc-skill-bubble__title {
+  grid-column: 3;
+  text-align: left;
+}
+.zc-brilliant-skills li.side-right .zc-skill-bubble { grid-column: 2; }
+.zc-brilliant-skills li.side-right .zc-skill-bubble__title {
+  grid-column: 1;
+  text-align: right;
+}
+.zc-skill-bubble {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+}
+.zc-skill-bubble__disc {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 18px;
+  background: var(--zc-elevated);
+  border: 3px solid var(--zc-border);
+  color: var(--zc-text-secondary);
+  box-shadow: 0 10px 24px #0006;
+}
+.zc-skill-bubble.is-unlocked .zc-skill-bubble__disc {
+  border-color: var(--zc-primary);
+  color: #121218;
+  background: color-mix(in srgb, var(--zc-primary) 85%, white);
+}
+.zc-skill-bubble.is-selected .zc-skill-bubble__disc {
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--zc-primary) 28%, transparent),
+    0 12px 28px #0008;
+  transform: scale(1.04);
+}
+.zc-skill-bubble.is-done .zc-skill-bubble__disc {
+  background: var(--zc-primary);
+  color: #121218;
+}
+.zc-skill-bubble.is-locked { opacity: 0.45; }
+.zc-skill-bubble__title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--zc-text);
+}
+.zc-practice-sheet {
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding: 14px 16px calc(14px + var(--zc-safe-bottom));
+  border-radius: 22px 22px 0 0;
+  border: 1px solid var(--zc-border);
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--zc-card) 94%, #000);
+  box-shadow: 0 -12px 36px #0008;
+  display: grid;
+  gap: 10px;
+  z-index: 5;
+}
+.zc-practice-sheet__head h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.zc-practice-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--zc-text-secondary);
+}
+.zc-practice-progress__track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--zc-elevated);
+  overflow: hidden;
+}
+.zc-practice-progress__track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--zc-curiosity), var(--zc-primary));
+}
+.zc-practice-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  gap: 10px;
+}
+.zc-practice-cta {
+  width: 100%;
+  border-radius: 999px;
+  padding: 14px 16px;
+  font-size: 15px;
+}
+.zc-practice-refresh {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--zc-border);
+  background: var(--zc-elevated);
+  font-size: 18px;
+}
+.zc-path-scroll {
+  /* leave room for sticky practice sheet inside path */
+  padding-bottom: 0;
+}
