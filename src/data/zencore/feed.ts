@@ -1,3 +1,4 @@
+import { WORLD_ENABLED } from '../../features'
 // changed by Cursor: subject feeds with exact 3-slide curiosity carousels
 import { artifacts } from './artifacts'
 import { funFacts } from './facts'
@@ -56,7 +57,7 @@ function interleaveQuestions(
       nextBreakAt = answeredSlot + everyMin + ((q.id.charCodeAt(q.id.length - 1) + breakIndex) % span)
     }
 
-    if (includeMilestones && !milestoneInserted && answeredSlot === 4) {
+    if (WORLD_ENABLED && includeMilestones && !milestoneInserted && answeredSlot === 4) {
       items.push({
         kind: 'world-milestone',
         id: 'feed-world-preview-1',
@@ -129,7 +130,7 @@ export function buildFeedForSubject(
   everyMin = 5,
   everyMax = 8,
 ): FeedItem[] {
-  // For You is a path hub in the UI — keep a mixed feed available for lesson review fallbacks.
+  // For You interleaves questions from every subject.
   if (subject === 'for-you') {
     const mix: Question[] = []
     const pools = SUBJECTS.map(s => questions.filter(q => q.subject === s))

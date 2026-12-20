@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
 import { PCFSoftShadowMap } from 'three'
+import { useZenCore } from '../../store/zencoreStore'
 import { useWorld } from '../../store/worldStore'
 import { Island } from '../Islands'
 import { Ship } from '../Fleet'
@@ -13,6 +14,7 @@ import { WorldHUD } from '../WorldHUD'
 import { MobileWorldHUD } from './MobileWorldHUD'
 
 function Archipelago() {
+  const lightMode = useZenCore(s => s.settings.lightMode)
   const domains = useWorld(s => s.domains)
   const languages = useWorld(s => s.languages)
   const math = useWorld(s => s.math)
@@ -35,7 +37,7 @@ function Archipelago() {
       />
       <directionalLight position={[4, 5, -5]} intensity={night ? 0.65 : 1.02} color="#b6d9ff" />
       <Ocean />
-      <Heavens />
+      <Heavens daylight={lightMode && !night} />
       {domains.map(d => (
         <Island key={d.id} d={d} />
       ))}
@@ -92,7 +94,6 @@ export function WorldScreen() {
         gl={{ antialias: true, alpha: false }}
         camera={{ position: [2, 8, 14], fov, near: 0.07, far: 160 }}
       >
-        <color attach="background" args={['#0d192c']} />
         <Archipelago />
         <WorldCamera reset={cameraReset} />
         <AdaptiveDpr />

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 // changed by Cursor: horizontal subject tabs for Brain Feed
 import { subjectTabs } from '../../data/zencore/subjects'
 import type { SubjectId } from '../../data/zencore/types'
@@ -9,11 +10,16 @@ export function SubjectTabs({
   active: SubjectId
   onChange: (id: SubjectId) => void
 }) {
+  const selected = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [active])
   return (
-    <div className="zc-subject-tabs" role="tablist" aria-label="Feed subjects">
+    <div className="zc-subject-tabs" role="tablist" aria-label="Mata pelajaran">
       {subjectTabs.map(tab => (
         <button
           key={tab.id}
+          ref={active === tab.id ? selected : null}
           type="button"
           role="tab"
           aria-selected={active === tab.id}

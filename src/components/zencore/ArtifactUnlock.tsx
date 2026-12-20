@@ -1,30 +1,24 @@
-// changed by Cursor: compact artifact unlock celebration
-import type { Artifact } from '../../data/zencore/types'
+import { getArtifact } from '../../data/zencore/feed'
+import { getWorldDiscovery } from '../../data/zencore/worldArtifacts'
 
-export function ArtifactUnlock({
-  artifact,
-  unlocked,
-  onDismiss,
-}: {
-  artifact: Artifact
-  unlocked: boolean
-  onDismiss?: () => void
-}) {
+export function ArtifactUnlock({ id, onDismiss }: { id: string; onDismiss: () => void }) {
+  const artifact = getArtifact(id)
+  const discovery = getWorldDiscovery(id)
+
   return (
     <section className="zc-artifact-unlock">
-      <p className="zc-kicker">{unlocked ? 'Artifact unlocked' : 'Artifact preview'}</p>
-      <div className="zc-artifact-unlock__glyph" style={{ color: artifact.accent }} aria-hidden="true">
-        {artifact.glyph}
+      <p className="zc-kicker">Artefak terbuka</p>
+      <div className="zc-artifact-unlock__glyph" style={{ color: discovery?.accent }} aria-hidden="true">
+        {discovery?.glyph}
       </div>
-      <h2>{artifact.name}</h2>
-      <p>{artifact.historicalContext}</p>
-      <p className="zc-muted">{artifact.era} · {artifact.subject.replace(/-/g, ' ')}</p>
-      {!unlocked && <p className="zc-muted">Unlock condition: {artifact.unlockCondition}</p>}
-      {onDismiss && (
-        <button type="button" className="zc-btn zc-btn--primary" onClick={onDismiss}>
-          Continue
-        </button>
-      )}
+      <h2>{discovery?.name}</h2>
+      <p>{discovery?.description}</p>
+      <p className="zc-muted">
+        {artifact ? `${artifact.era} · ${artifact.subject.replace(/-/g, ' ')}` : discovery?.domainName}
+      </p>
+      <button type="button" className="zc-btn zc-btn--primary" onClick={onDismiss}>
+        Lanjut
+      </button>
     </section>
   )
 }

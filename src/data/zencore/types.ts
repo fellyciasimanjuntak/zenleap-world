@@ -68,11 +68,9 @@ export type Artifact = {
 }
 
 export type FeedItem =
-  | { kind: 'question'; id: string; questionId: string }
+  | { kind: 'question'; id: string; questionId: string; skillId?: string }
   | { kind: 'answer-result'; id: string; questionId: string }
-  | { kind: 'checkpoint-result'; id: string; combo: number; xp: number }
   | { kind: 'curiosity'; id: string; breakId: string }
-  | { kind: 'artifact-unlock'; id: string; artifactId: string }
   | { kind: 'world-milestone'; id: string; title: string; detail: string }
 
 export type AnswerRecord = {
@@ -86,6 +84,7 @@ export type AnswerRecord = {
 }
 
 export type UserSettings = {
+  lightMode: boolean
   themeId: 'default' | 'arcade-neon' | 'cozy-editorial' | 'cosmic-fantasy'
   sound: boolean
   haptics: boolean

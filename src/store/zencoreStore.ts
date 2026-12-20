@@ -1,8 +1,9 @@
+import { WORLD_ENABLED } from '../features'
 // changed by Cursor: ZenCore persistence — session, combo, artifact notices (separate from worldStore)
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
 import { artifacts, buildFeedForSubject, buildLessonReviewFeed, getQuestion } from '../data/zencore/feed'
-import { getLesson, getSkill } from '../data/zencore/lessons'
+import { allSkills, getLesson, getSkill, pathSubjects, skillAnswerKey, unlockedSkillIds } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
   AnswerRecord,
@@ -18,8 +19,10 @@ import type { ThemeId } from '../theme/tokens'
 const STORAGE_KEY = 'zencore-brain-feed-v2'
 
 type Persisted = {
+  skillAnswers: Record<string, AnswerRecord>
   answers: Record<string, AnswerRecord>
   savedFactIds: string[]
+  pendingRewards: string[]
   unlockedArtifactIds: string[]
   unlockedDiscoveryIds: string[]
   viewedFactIds: string[]
@@ -33,12 +36,14 @@ type Persisted = {
 }
 
 type ZenCoreStore = Persisted & {
+  selectedSkills: Partial<Record<SubjectId, string>>
+  selectSkill: (subject: SubjectId, id: string) => void
   feeds: Partial<Record<SubjectId, FeedItem[]>>
   lessonFeed: FeedItem[] | null
   notice: ArtifactNotice | null
   showSessionResult: boolean
-  pendingSessionResult: boolean
-  pendingCheckpointId: string | null
+  checkpoint: { combo: number; xp: number; nextIndex: number } | null
+  rewardQueue: string[]
   activeLessonId: string | null
   hydrate: () => void
   persist: () => void
@@ -47,7 +52,7 @@ type ZenCoreStore = Persisted & {
   ensureFeed: (subject: SubjectId) => FeedItem[]
   rebuildFeeds: () => void
   startLessonReview: (lessonId: string) => void
-  startSkillPractice: (skillId: string) => void
+  startSkillPractice: (skillId: string, mode: 'fast' | 'sequential') => void
   exitLessonReview: () => void
   submitAnswer: (input: {
     questionId: string
@@ -59,64 +64,24 @@ type ZenCoreStore = Persisted & {
     xp: number
     alreadyRewarded: boolean
     combo: number
-    unlockedArtifactId?: string
   }
   skipQuestion: (questionId: string) => void
   toggleSaveFact: (factId: string) => void
   markFactViewed: (factId: string) => void
   unlockArtifact: (artifactId: string) => boolean
-  triggerArtifactNotice: (forceInspect?: boolean, afterQuestionId?: string) => void
+  triggerArtifactNotice: (forceInspect?: boolean) => void
   dismissNotice: () => void
+  collectPracticeRewards: () => void
   openSessionResult: () => void
   closeSessionResult: (continueScrolling?: boolean) => void
   startFreshSession: () => void
-  clearPendingCheckpoint: () => void
+  advanceReward: () => void
   updateSettings: (patch: Partial<UserSettings>) => void
   setMockLevel: (level: number) => void
   adjustXp: (delta: number) => void
   setCombo: (combo: number) => void
   injectCuriosity: () => void
-  insertAfterAnswerResult: (questionId: string, item: FeedItem) => void
   resetProgress: () => void
-}
-
-// changed by Cursor: artifacts after question; checkpoint sits right before next question
-function spliceAfterAnswerResult(feed: FeedItem[], questionId: string, item: FeedItem): FeedItem[] {
-  if (feed.some(f => f.id === item.id)) return feed
-  const questionIdx = feed.findIndex(f => f.kind === 'question' && f.questionId === questionId)
-  if (questionIdx < 0) return feed
-
-  // NAILED IT route: … → checkpoint → next question (scroll straight into practice)
-  if (item.kind === 'checkpoint-result') {
-    let nextQuestionAt = -1
-    for (let i = questionIdx + 1; i < feed.length; i++) {
-      if (feed[i].kind === 'question') {
-        nextQuestionAt = i
-        break
-      }
-    }
-    const insertAt = nextQuestionAt >= 0 ? nextQuestionAt : feed.length
-    const next = [...feed]
-    next.splice(insertAt, 0, item)
-    return next
-  }
-
-  let insertAt = questionIdx + 1
-  // Keep artifacts immediately after the answered question, before curiosity / next question.
-  while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') {
-    const existing = feed[insertAt]
-    if (
-      item.kind === 'artifact-unlock' &&
-      existing.kind === 'artifact-unlock' &&
-      existing.artifactId === item.artifactId
-    ) {
-      return feed
-    }
-    insertAt += 1
-  }
-  const next = [...feed]
-  next.splice(insertAt, 0, item)
-  return next
 }
 
 const defaultStats = (): LearningStats => ({
@@ -132,6 +97,7 @@ const defaultStats = (): LearningStats => ({
 })
 
 const defaultSettings = (): UserSettings => ({
+  lightMode: false,
   themeId: 'default',
   sound: true,
   haptics: true,
@@ -163,7 +129,9 @@ function levelFromXp(xp: number) {
 function emptyPersisted(): Persisted {
   return {
     answers: {},
+    skillAnswers: {},
     savedFactIds: [],
+    pendingRewards: [],
     unlockedArtifactIds: [],
     unlockedDiscoveryIds: [],
     viewedFactIds: [],
@@ -177,6 +145,37 @@ function emptyPersisted(): Persisted {
   }
 }
 
+// Preserve the completion users saw before practice was tracked per skill.
+function migrateSkillAnswers(answers: Persisted['answers']) {
+  const records: Persisted['skillAnswers'] = {}
+  for (const subject of pathSubjects) {
+    for (const skill of allSkills(subject)) {
+      for (const id of skill.questionIds) {
+        if (answers[id]) records[skillAnswerKey(skill.id, id)] = answers[id]
+      }
+    }
+  }
+  return records
+}
+
+// changed by Cursor: buang jawaban di skill yang masih terkunci (sisa migrasi lama yang nyalin jawaban ke skill lain dengan soal sama)
+function dropLockedProgress(records: Persisted['skillAnswers']) {
+  const kept = { ...records }
+  for (const subject of pathSubjects) {
+    const unlocked = unlockedSkillIds(subject, records)
+    for (const skill of allSkills(subject)) {
+      if (unlocked.has(skill.id)) continue
+      for (const id of skill.questionIds) delete kept[skillAnswerKey(skill.id, id)]
+    }
+  }
+  return kept
+}
+
+function practiceKey(state: ZenCoreStore, questionId: string) {
+  const item = state.lessonFeed?.find(entry => entry.kind === 'question' && entry.questionId === questionId)
+  return item?.kind === 'question' && item.skillId ? skillAnswerKey(item.skillId, questionId) : undefined
+}
+
 function loadPersisted(): Persisted {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -185,6 +184,7 @@ function loadPersisted(): Persisted {
     return {
       ...emptyPersisted(),
       ...parsed,
+      skillAnswers: dropLockedProgress(parsed.skillAnswers ?? migrateSkillAnswers(parsed.answers ?? {})),
       stats: { ...defaultStats(), ...parsed.stats },
       settings: { ...defaultSettings(), ...parsed.settings },
       session: { ...freshSession(), ...parsed.session, endedAt: parsed.session?.endedAt ?? null },
@@ -199,6 +199,10 @@ function vibrate(enabled: boolean, pattern: number | number[] = 12) {
   navigator.vibrate(pattern)
 }
 
+export function isVisibleReward(id: string) {
+  return WORLD_ENABLED || artifacts.some(a => a.id === id)
+}
+
 function nextDiscovery(unlocked: string[]) {
   const set = new Set(unlocked)
   return worldDiscoveries.find(d => !set.has(d.id)) ?? null
@@ -206,12 +210,14 @@ function nextDiscovery(unlocked: string[]) {
 
 export const useZenCore = create<ZenCoreStore>((set, get) => ({
   ...loadPersisted(),
+  selectedSkills: {},
+  selectSkill: (subject, id) => set(s => ({ selectedSkills: { ...s.selectedSkills, [subject]: id } })),
   feeds: {},
   lessonFeed: null,
   notice: null,
   showSessionResult: false,
-  pendingSessionResult: false,
-  pendingCheckpointId: null,
+  checkpoint: null,
+  rewardQueue: [],
   activeLessonId: null,
 
   hydrate() {
@@ -222,8 +228,8 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       lessonFeed: null,
       notice: null,
       showSessionResult: false,
-      pendingSessionResult: false,
-      pendingCheckpointId: null,
+      checkpoint: null,
+      rewardQueue: [],
       activeLessonId: null,
     })
   },
@@ -232,7 +238,9 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     const s = get()
     const payload: Persisted = {
       answers: s.answers,
+      skillAnswers: s.skillAnswers,
       savedFactIds: s.savedFactIds,
+      pendingRewards: s.pendingRewards,
       unlockedArtifactIds: s.unlockedArtifactIds,
       unlockedDiscoveryIds: s.unlockedDiscoveryIds,
       viewedFactIds: s.viewedFactIds,
@@ -249,7 +257,6 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
 
   setSubject(subject) {
     set({ activeSubject: subject })
-    get().ensureFeed(subject)
     get().persist()
   },
 
@@ -282,25 +289,46 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   startLessonReview(lessonId) {
     const lesson = getLesson(lessonId)
     if (!lesson) return
-    const feed = buildLessonReviewFeed(lesson.skills.flatMap(s => s.questionIds))
+    const unlocked = unlockedSkillIds(lesson.subject, get().skillAnswers)
+    const available = lesson.skills.filter(skill => unlocked.has(skill.id))
+    if (!available.length) return
+    // A unit review shows a repeated question once, credited to its first unfinished skill.
+    const ids = new Set(available.flatMap(skill => skill.questionIds))
+    const feed = buildLessonReviewFeed([...ids]).map(item => {
+      if (item.kind !== 'question') return item
+      const candidates = available.filter(skill => skill.questionIds.includes(item.questionId))
+      const pending = candidates.find(skill => {
+        const answer = get().skillAnswers[skillAnswerKey(skill.id, item.questionId)]
+        return !answer || answer.skipped
+      })
+      return { ...item, skillId: (pending ?? candidates[0]).id }
+    })
     set(s => ({
       activeLessonId: lessonId,
-      activeSubject: 'for-you',
+      activeSubject: lesson.subject,
       lessonFeed: feed,
-      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+      feedIndex: { ...s.feedIndex, [lesson.subject]: 0 },
     }))
     get().persist()
   },
 
-  startSkillPractice(skillId) {
+  startSkillPractice(skillId, mode) {
     const skill = getSkill(skillId)
     if (!skill) return
-    const feed = buildLessonReviewFeed(skill.questionIds)
+    const ids = skill.questionIds
+    const records = get().skillAnswers
+    if (!unlockedSkillIds(skill.subject, records).has(skillId)) return
+    const answers = Object.fromEntries(ids.map(id => [id, records[skillAnswerKey(skillId, id)]]))
+    const nextIndex = ids.findIndex(id => !answers[id] || answers[id].skipped)
+    const quick = [...ids].reverse().find(id => !answers[id] || answers[id].skipped)
+      ?? ids.find(id => !answers[id].correct)
+      ?? ids[ids.length - 1]
+    const feed = buildLessonReviewFeed(mode === 'fast' ? [quick] : ids).map(item => ({ ...item, skillId }))
     set(s => ({
       activeLessonId: skillId,
-      activeSubject: 'for-you',
+      activeSubject: skill.subject,
       lessonFeed: feed,
-      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+      feedIndex: { ...s.feedIndex, [skill.subject]: mode === 'fast' ? 0 : Math.max(0, nextIndex) * 2 },
     }))
     get().persist()
   },
@@ -309,15 +337,17 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     set(s => ({
       activeLessonId: null,
       lessonFeed: null,
-      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+      feedIndex: { ...s.feedIndex, [s.activeSubject]: 0 },
     }))
     get().persist()
   },
 
   submitAnswer({ questionId, selectedOptionIds, numericAnswer }) {
-    const existing = get().answers[questionId]
+    const key = practiceKey(get(), questionId)
+    const previous = get().answers[questionId]
+    const existing = key ? get().skillAnswers[key] : previous
     const scored = mockZenCoreAdapter.scoreAnswer({ questionId, selectedOptionIds, numericAnswer })
-    const alreadyRewarded = Boolean(existing?.rewarded)
+    const alreadyRewarded = Boolean(previous?.rewarded)
 
     if (existing && !existing.skipped) {
       return {
@@ -340,7 +370,6 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       skipped: false,
     }
 
-    let unlockedArtifactId: string | undefined
     let combo = 0
 
     set(s => {
@@ -371,12 +400,11 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       }
       combo = stats.streak
 
-      const unlockedArts = new Set(s.unlockedArtifactIds)
-      if (scored.correct && scored.artifactId && !unlockedArts.has(scored.artifactId)) {
-        unlockedArts.add(scored.artifactId)
-        unlockedArtifactId = scored.artifactId
-        if (scored.artifactId === 'euclid-elements' && !unlockedArts.has('geometric-instruments')) {
-          unlockedArts.add('geometric-instruments')
+      const pending = new Set(s.pendingRewards)
+      if (scored.correct && scored.artifactId && !s.unlockedArtifactIds.includes(scored.artifactId)) {
+        pending.add(scored.artifactId)
+        if (scored.artifactId === 'euclid-elements' && !s.unlockedArtifactIds.includes('geometric-instruments')) {
+          pending.add('geometric-instruments')
         }
       }
 
@@ -389,40 +417,29 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
         session.incorrectIds = [...session.incorrectIds, questionId]
       }
       session.highestCombo = Math.max(session.highestCombo, stats.streak)
-      if (unlockedArtifactId && !session.unlockedDiscoveryIds.includes(unlockedArtifactId)) {
-        session.unlockedDiscoveryIds = [...session.unlockedDiscoveryIds, unlockedArtifactId]
-      }
 
       return {
-        answers: { ...s.answers, [questionId]: record },
+        answers: alreadyRewarded ? s.answers : { ...s.answers, [questionId]: record },
+        skillAnswers: key ? { ...s.skillAnswers, [key]: record } : s.skillAnswers,
         stats,
-        unlockedArtifactIds: [...unlockedArts],
+        pendingRewards: [...pending],
         session,
         answersSinceNotify: s.answersSinceNotify + 1,
-        answersSinceSessionResult: s.answersSinceSessionResult + 1,
+        answersSinceSessionResult: key ? 0 : s.answersSinceSessionResult + 1,
       }
     })
 
     if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
     else vibrate(get().settings.haptics, 8)
 
-    // changed by Cursor: artifacts after question; NAILED IT checkpoint every 7 answers
-    if (unlockedArtifactId) {
-      get().insertAfterAnswerResult(questionId, {
-        kind: 'artifact-unlock',
-        id: `feed-a-${unlockedArtifactId}-${questionId}`,
-        artifactId: unlockedArtifactId,
-      })
-    }
-
     const every = Math.max(1, get().settings.artifactNotifyEvery)
     if (get().answersSinceNotify >= every) {
-      get().triggerArtifactNotice(false, questionId)
+      get().triggerArtifactNotice()
       set({ answersSinceNotify: 0 })
     }
 
     const resultEvery = Math.max(1, get().settings.sessionResultEvery)
-    if (get().answersSinceSessionResult >= resultEvery) {
+    if (!key && get().answersSinceSessionResult >= resultEvery) {
       const state = get()
       const recentIds = state.session.questionIds.slice(-resultEvery)
       const checkpointXp = recentIds.reduce((sum, id) => {
@@ -433,17 +450,13 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       }, 0)
       const stretchCorrect = recentIds.filter(id => state.answers[id]?.correct && !state.answers[id]?.skipped)
         .length
-      const checkpointId = `feed-cp-${questionId}-${Date.now()}`
-      get().insertAfterAnswerResult(questionId, {
-        kind: 'checkpoint-result',
-        id: checkpointId,
-        combo: state.stats.streak > 0 ? state.stats.streak : stretchCorrect,
-        xp: checkpointXp,
-      })
+      const feed = state.lessonFeed ?? state.feeds[state.activeSubject] ?? []
+      const current = feed.findIndex(item => item.kind === 'question' && item.questionId === questionId)
+      const nextIndex = feed.findIndex((item, i) => i > current && item.kind === 'question')
       set({
         answersSinceSessionResult: 0,
-        pendingCheckpointId: checkpointId,
-        pendingSessionResult: false,
+        showSessionResult: true,
+        checkpoint: { combo: state.stats.streak || stretchCorrect, xp: checkpointXp, nextIndex },
       })
     }
 
@@ -454,24 +467,18 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       xp: alreadyRewarded ? 0 : scored.xp,
       alreadyRewarded,
       combo,
-      unlockedArtifactId,
     }
   },
 
   skipQuestion(questionId) {
-    const existing = get().answers[questionId]
+    const key = practiceKey(get(), questionId)
+    const previous = get().answers[questionId]
+    const existing = key ? get().skillAnswers[key] : previous
     if (existing && !existing.skipped) return
+    const record: AnswerRecord = { questionId, correct: false, answeredAt: Date.now(), rewarded: false, skipped: true }
     set(s => ({
-      answers: {
-        ...s.answers,
-        [questionId]: {
-          questionId,
-          correct: false,
-          answeredAt: Date.now(),
-          rewarded: false,
-          skipped: true,
-        },
-      },
+      answers: previous ? s.answers : { ...s.answers, [questionId]: record },
+      skillAnswers: key ? { ...s.skillAnswers, [key]: record } : s.skillAnswers,
       stats: { ...s.stats, skipped: s.stats.skipped + 1, streak: 0 },
     }))
     get().persist()
@@ -517,73 +524,21 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   unlockArtifact(artifactId) {
     const exists = artifacts.some(a => a.id === artifactId) || worldDiscoveries.some(d => d.id === artifactId)
     if (!exists) return false
-    const already =
-      get().unlockedArtifactIds.includes(artifactId) || get().unlockedDiscoveryIds.includes(artifactId)
-    if (already) return false
-    set(s => ({
-      unlockedArtifactIds: artifacts.some(a => a.id === artifactId)
-        ? [...s.unlockedArtifactIds, artifactId]
-        : s.unlockedArtifactIds,
-      unlockedDiscoveryIds: [...s.unlockedDiscoveryIds, artifactId],
-      session: {
-        ...s.session,
-        unlockedDiscoveryIds: s.session.unlockedDiscoveryIds.includes(artifactId)
-          ? s.session.unlockedDiscoveryIds
-          : [...s.session.unlockedDiscoveryIds, artifactId],
-      },
-    }))
+    const state = get()
+    if (state.pendingRewards.includes(artifactId) || state.unlockedArtifactIds.includes(artifactId)
+      || state.unlockedDiscoveryIds.includes(artifactId)) return false
+    set({ pendingRewards: [...state.pendingRewards, artifactId] })
     get().persist()
     return true
   },
 
-  insertAfterAnswerResult(questionId, item) {
-    set(s => {
-      const subject = s.activeSubject
-      const feeds = { ...s.feeds }
-      if (feeds[subject]) feeds[subject] = spliceAfterAnswerResult(feeds[subject]!, questionId, item)
-      const lessonFeed =
-        s.lessonFeed && s.activeLessonId
-          ? spliceAfterAnswerResult(s.lessonFeed, questionId, item)
-          : s.lessonFeed
-      return { feeds, lessonFeed }
-    })
-    get().persist()
-  },
-
-  triggerArtifactNotice(forceInspect = false, afterQuestionId?: string) {
-    const unlocked = get().unlockedDiscoveryIds
-    const next = forceInspect ? null : nextDiscovery(unlocked)
-    const anchorId =
-      afterQuestionId ??
-      [...get().session.questionIds].reverse().find(id => get().answers[id] && !get().answers[id].skipped)
-
-    if (next) {
-      set(s => ({
-        unlockedDiscoveryIds: [...s.unlockedDiscoveryIds, next.id],
-        unlockedArtifactIds: artifacts.some(a => a.id === next.id)
-          ? s.unlockedArtifactIds.includes(next.id)
-            ? s.unlockedArtifactIds
-            : [...s.unlockedArtifactIds, next.id]
-          : s.unlockedArtifactIds,
-        session: {
-          ...s.session,
-          unlockedDiscoveryIds: s.session.unlockedDiscoveryIds.includes(next.id)
-            ? s.session.unlockedDiscoveryIds
-            : [...s.session.unlockedDiscoveryIds, next.id],
-        },
-        // Feed card after the answered question is the primary surface; toast only as light backup.
-        notice: null,
-      }))
-      if (anchorId) {
-        get().insertAfterAnswerResult(anchorId, {
-          kind: 'artifact-unlock',
-          id: `feed-a-${next.id}-${anchorId}`,
-          artifactId: next.id,
-        })
-      }
-      vibrate(get().settings.haptics, [12, 40, 12])
+  triggerArtifactNotice(forceInspect = false) {
+    const state = get()
+    const next = nextDiscovery([...state.unlockedDiscoveryIds, ...state.unlockedArtifactIds, ...state.pendingRewards])
+    if (!forceInspect) {
+      if (next) set({ pendingRewards: [...state.pendingRewards, next.id] })
     } else {
-      const pool = worldDiscoveries
+      const pool = WORLD_ENABLED ? worldDiscoveries : worldDiscoveries.filter(d => d.kind === 'knowledge')
       const pick = pool[Math.floor(Date.now() / 1000) % pool.length]
       set({
         notice: {
@@ -606,14 +561,35 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   openSessionResult() {
     set(s => ({
       showSessionResult: true,
-      pendingSessionResult: false,
+      checkpoint: null,
       session: { ...s.session, endedAt: Date.now() },
     }))
     get().persist()
   },
 
+  collectPracticeRewards() {
+    const state = get()
+    const rewards = state.pendingRewards.filter(id =>
+      !state.unlockedArtifactIds.includes(id) && !state.unlockedDiscoveryIds.includes(id))
+    const catalog = rewards.filter(id => artifacts.some(a => a.id === id))
+    set({
+      pendingRewards: [],
+      rewardQueue: rewards.filter(isVisibleReward),
+      unlockedArtifactIds: [...state.unlockedArtifactIds, ...catalog],
+      unlockedDiscoveryIds: [...state.unlockedDiscoveryIds, ...rewards],
+      session: {
+        ...state.session,
+        unlockedDiscoveryIds: [...new Set([...state.session.unlockedDiscoveryIds, ...rewards])],
+      },
+    })
+    if (get().rewardQueue.length) vibrate(state.settings.haptics, [12, 40, 12])
+    get().persist()
+  },
+
   closeSessionResult(continueScrolling = true) {
-    set({ showSessionResult: false, pendingSessionResult: false, pendingCheckpointId: null })
+    if (!get().showSessionResult) return
+    set({ showSessionResult: false, checkpoint: null })
+    get().collectPracticeRewards()
     if (!continueScrolling) {
       get().startFreshSession()
     } else {
@@ -628,8 +604,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       answersSinceNotify: 0,
       answersSinceSessionResult: 0,
       showSessionResult: false,
-      pendingSessionResult: false,
-      pendingCheckpointId: null,
+      checkpoint: null,
     })
     get().persist()
   },
@@ -696,8 +671,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
       )
     }
     if (anchor < 0) return
-    let insertAt = anchor + 1
-    while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') insertAt += 1
+    const insertAt = anchor + 1
     const next = [...feed]
     next.splice(insertAt, 0, {
       ...pick,
@@ -710,17 +684,21 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     const settings = get().settings
     set({
       ...emptyPersisted(),
+      selectedSkills: {},
+      activeLessonId: null,
+      lessonFeed: null,
       settings,
       feeds: {},
       notice: null,
       showSessionResult: false,
-      pendingCheckpointId: null,
+      checkpoint: null,
+      rewardQueue: [],
     })
     get().persist()
   },
 
-  clearPendingCheckpoint() {
-    set({ pendingCheckpointId: null })
+  advanceReward() {
+    set(s => ({ rewardQueue: s.rewardQueue.slice(1) }))
   },
 }))
 

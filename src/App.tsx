@@ -1,31 +1,37 @@
-// changed by Cursor: ZenCore shell with subject themes, session result, notices, floating tools
+import { navigate, startNavigation, useRoute } from './navigation'
+import { WORLD_ENABLED } from './features'
 import { useEffect, useState } from 'react'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { useZenCore } from './store/zencoreStore'
 import { getWorldDiscovery } from './data/zencore/worldArtifacts'
-import { BottomNavigation, type AppTab } from './components/zencore/BottomNavigation'
+import { AppHeader, BottomNavigation, type AppTab } from './components/zencore/BottomNavigation'
 import { BrainFeed } from './components/zencore/BrainFeed'
 import { ArtifactCollection } from './components/zencore/ArtifactCollection'
 import { UserProfile } from './components/zencore/UserProfile'
 import { WorldScreen } from './components/zencore/WorldScreen'
+import { ArtifactUnlock } from './components/zencore/ArtifactUnlock'
 import { SessionResult } from './components/zencore/SessionResult'
 import { ArtifactNoticeToast } from './components/zencore/ArtifactNotice'
-import { FloatingDevTools } from './components/zencore/FloatingDevTools'
 import { useWorld } from './store/worldStore'
 import { selectDomain } from './data/objects'
 import './style.css'
 
 export default function App() {
-  const [tab, setTab] = useState<AppTab>('feed')
+  const tab = useRoute(s => s.tab)
+  const setTab = (next: AppTab) => navigate({ tab: next })
   const [inspectDiscoveryId, setInspectDiscoveryId] = useState<string | null>(null)
+  const lightMode = useZenCore(s => s.settings.lightMode)
   const themeId = useZenCore(s => s.settings.themeId)
   const updateSettings = useZenCore(s => s.updateSettings)
-  const hydrate = useZenCore(s => s.hydrate)
   const reducedMotion = useZenCore(s => s.settings.reducedMotion)
   const unlockedArtifactIds = useZenCore(s => s.unlockedArtifactIds)
   const savedFactIds = useZenCore(s => s.savedFactIds)
   const activeSubject = useZenCore(s => s.activeSubject)
+  const rewardId = useZenCore(s => s.rewardQueue[0])
+  const advanceReward = useZenCore(s => s.advanceReward)
+  const checkpoint = useZenCore(s => s.checkpoint)
   const showSessionResult = useZenCore(s => s.showSessionResult)
+  const focused = Boolean(rewardId || showSessionResult)
   const openSessionResult = useZenCore(s => s.openSessionResult)
   const closeSessionResult = useZenCore(s => s.closeSessionResult)
   const notice = useZenCore(s => s.notice)
@@ -34,9 +40,7 @@ export default function App() {
   const setFeedIndex = useZenCore(s => s.setFeedIndex)
   const ensureFeed = useZenCore(s => s.ensureFeed)
 
-  useEffect(() => {
-    hydrate()
-  }, [hydrate])
+  useEffect(startNavigation, [])
 
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false'
@@ -56,7 +60,7 @@ export default function App() {
     dismissNotice()
     setInspectDiscoveryId(id)
     const discovery = getWorldDiscovery(id)
-    if (discovery?.kind === 'landmark') {
+    if (WORLD_ENABLED && discovery?.kind === 'landmark') {
       const domain = useWorld.getState().domains.find(d => d.name === discovery.domainName)
       if (domain) useWorld.getState().set({ selected: selectDomain(domain) })
       setTab('world')
@@ -67,17 +71,24 @@ export default function App() {
 
   return (
     <ThemeProvider
+      lightMode={lightMode}
       themeId={themeId}
       subjectId={activeSubject}
       onThemeChange={id => updateSettings({ themeId: id })}
     >
       <main className="zc-app" data-tab={tab} data-subject={activeSubject}>
+        <AppHeader onChange={setTab} focused={focused} />
         <div className="zc-stage">
           {showSessionResult ? (
             <SessionResult
               onContinue={() => {
                 closeSessionResult(true)
                 setTab('feed')
+                if (checkpoint) {
+                  if (checkpoint.nextIndex >= 0) setFeedIndex(activeSubject, checkpoint.nextIndex)
+                  else if (useZenCore.getState().activeLessonId) navigate({ mode: undefined }, true)
+                  return
+                }
                 const feed = ensureFeed(activeSubject)
                 const nextQ = feed.findIndex(
                   item => item.kind === 'question' && !useZenCore.getState().answers[item.questionId],
@@ -85,19 +96,23 @@ export default function App() {
                 if (nextQ >= 0) setFeedIndex(activeSubject, nextQ)
               }}
               onReviewMistakes={reviewMistakes}
-              onExploreWorld={() => {
+              onExploreWorld={WORLD_ENABLED ? () => {
                 closeSessionResult(true)
                 setTab('world')
-              }}
+              } : undefined}
               onFinish={() => {
                 closeSessionResult(false)
                 setTab('profile')
               }}
             />
+          ) : rewardId ? (
+            <div className="zc-feed-item">
+              <ArtifactUnlock key={rewardId} id={rewardId} onDismiss={advanceReward} />
+            </div>
           ) : (
             <>
-              {tab === 'feed' && <BrainFeed onEndSession={openSessionResult} />}
-              {tab === 'world' && <WorldScreen />}
+              {tab === 'feed' && <BrainFeed />}
+              {WORLD_ENABLED && tab === 'world' && <WorldScreen />}
               {tab === 'collection' && (
                 <ArtifactCollection unlockedIds={unlockedArtifactIds} savedFactIds={savedFactIds} />
               )}
@@ -110,7 +125,7 @@ export default function App() {
             </>
           )}
         </div>
-        {!showSessionResult && <BottomNavigation active={tab} onChange={setTab} />}
+        {!focused && <BottomNavigation active={tab} onChange={setTab} />}
 
         {notice && (
           <ArtifactNoticeToast
@@ -123,17 +138,15 @@ export default function App() {
         {inspectDiscoveryId && (
           <div className="zc-inspect-modal" role="dialog" aria-label="Discovery">
             <div>
-              <p className="zc-kicker">Discovery</p>
+              <p className="zc-kicker">Penemuan</p>
               <h2>{getWorldDiscovery(inspectDiscoveryId)?.name}</h2>
               <p>{getWorldDiscovery(inspectDiscoveryId)?.description}</p>
               <button type="button" className="zc-btn zc-btn--primary" onClick={() => setInspectDiscoveryId(null)}>
-                Close
+                Tutup
               </button>
             </div>
           </div>
         )}
-
-        <FloatingDevTools onOpenResult={openSessionResult} onJumpMistake={reviewMistakes} />
       </main>
     </ThemeProvider>
   )

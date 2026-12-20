@@ -1,7 +1,7 @@
 // changed by Cursor: theme provider with cosmetic + subject theme layers
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { SubjectId } from '../data/zencore/types'
-import { applySubjectTheme, applyThemeTokens, themes, type ThemeId } from './tokens'
+import { applyTheme, type ThemeId } from './tokens'
 
 type ThemeContextValue = {
   themeId: ThemeId
@@ -18,11 +18,13 @@ const ThemeContext = createContext<ThemeContextValue>({
 })
 
 export function ThemeProvider({
+  lightMode = true,
   themeId: controlledId,
   subjectId: controlledSubject = 'for-you',
   onThemeChange,
   children,
 }: {
+  lightMode?: boolean
   themeId?: ThemeId
   subjectId?: SubjectId
   onThemeChange?: (id: ThemeId) => void
@@ -32,11 +34,9 @@ export function ThemeProvider({
   const themeId = controlledId ?? internalId
   const subjectId = controlledSubject
 
-  useEffect(() => {
-    applyThemeTokens(themes[themeId])
-    // Subject accents layer on top so feed subject switching recolors the shell.
-    applySubjectTheme(subjectId)
-  }, [themeId, subjectId])
+  useLayoutEffect(() => {
+    applyTheme(themeId, subjectId, lightMode)
+  }, [themeId, subjectId, lightMode])
 
   function setThemeId(id: ThemeId) {
     if (controlledId === undefined) setInternalId(id)

@@ -21,7 +21,7 @@ export function MobileWorldHUD({
     <div className="zc-mobile-world-hud">
       <header className="zc-world-top">
         <div>
-          <p className="zc-kicker">ZenLeap World</p>
+          <p className="zc-kicker">ZenMax World</p>
           <h1>Dunia Bila</h1>
         </div>
         <div className="zc-world-top__actions">

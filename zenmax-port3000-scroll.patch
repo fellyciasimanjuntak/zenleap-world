@@ -1,0 +1,675 @@
+--- a/src/components/zencore/Practice.tsx
++++ b/src/components/zencore/Practice.tsx
+@@ -1,3 +1,4 @@
++import { PracticeResult } from './PracticeResult'
+ import { useEffect, useRef, useState } from 'react'
+ import { funFacts, getQuestion } from '../../data/zencore/feed'
+ import { allSkills, getLesson, getSkill, unlockedSkillIds } from '../../data/zencore/lessons'
+@@ -8,22 +9,32 @@
+ import { CourseArt } from './CourseArt'
+ 
+ export function Practice({ id }: { id: string }) {
+-  const [page, setPage] = useState<'practice' | 'result' | 'insight'>('practice')
++  const [page, setPage] = useState<'practice' | 'result'>('practice')
++  const reducedMotion = useZenCore(s => s.settings.reducedMotion)
++  const insight = useRef<HTMLDivElement>(null)
++  const track = useRef<HTMLDivElement>(null)
++  const [slide, setSlide] = useState(0)
+   const feed = useZenCore(s => s.lessonFeed)
+   const attempt = useZenCore(s => s.attempt)
+   const combo = useZenCore(s => s.stats.streak)
+   const index = useZenCore(s => s.feedIndex[s.activeSubject] ?? 0)
+   const mode = useRoute(s => s.mode)
+   const panel = useRef<HTMLDivElement>(null)
++  const initialIndex = useRef(index)
+   useEffect(() => {
+-    panel.current?.querySelector('h2')?.focus({ preventScroll: true })
+-  }, [page, index])
++    const position = initialIndex.current
++    if (page === 'result') initialIndex.current = 0
++    const target = panel.current?.children[page === 'result' ? 0 : position * 2 + Number(Boolean(attempt[questions[position]?.id]))]
++    target?.scrollIntoView({ block: 'start', behavior: 'instant' })
++    target?.querySelector('h2')?.focus({ preventScroll: true })
++  }, [page])
+ 
+   const skill = getSkill(id)
+   const lesson = getLesson(skill?.lessonId ?? id)!
+   const subject = lesson.subject
+   const questions = (feed ?? []).filter(item => item.kind === 'question').map(item => getQuestion(item.questionId)!)
+-  const question = questions[index]
++  const pending = questions.findIndex(q => !attempt[q.id])
++  const visible = pending < 0 ? questions : questions.slice(0, pending + 1)
+   const title = skill?.title ?? lesson.title
+   const { submitAnswer, skipQuestion, setFeedIndex, finishPractice } = useZenCore.getState()
+   const back = () => navigate({ mode: undefined }, true)
+@@ -35,32 +46,43 @@
+         <span>{title}</span>
+         <small aria-live="polite">Soal {index + 1} dari {questions.length}</small>
+       </div>
+-      <div className="zc-feed-scroller" ref={panel}>
+-        <div className="zc-feed-item" key={question.id}>
+-          <QuestionCard question={question} answer={attempt[question.id]} combo={combo}
++      <div className="zc-feed-scroller" ref={panel} key="questions"
++        onScroll={({ currentTarget }) => {
++          // Each answered question occupies two snap positions, followed by the next unlocked question.
++          const pageIndex = Math.round(currentTarget.scrollTop / (currentTarget.clientHeight || 1))
++          const nextIndex = Math.max(0, Math.min(visible.length - 1, Math.floor(pageIndex / 2)))
++          if (nextIndex !== index) setFeedIndex(subject, nextIndex)
++        }}
++      >
++        {visible.map((question, i) => (
++          <QuestionCard
++            key={question.id}
++            reducedMotion={reducedMotion}
++            question={question}
++            answer={attempt[question.id]}
++            combo={combo}
+             onSubmit={input => submitAnswer({ questionId: question.id, ...input })}
+             onSkip={() => skipQuestion(question.id)}
+-            onNext={() => setFeedIndex(subject, index + 1)}
+-            onFinish={index === questions.length - 1 ? () => {
++            onFinish={i === questions.length - 1 ? () => {
++              setSlide(0)
+               finishPractice()
+               setPage('result')
+             } : undefined}
+           />
+-        </div>
++        ))}
+       </div>
+     </section>
+   )
+ 
+-  const correct = questions.filter(q => attempt[q.id]?.correct).length
+-  const skipped = questions.filter(q => attempt[q.id]?.skipped).length
+-  const xp = questions.reduce((n,q) => n + (attempt[q.id]?.rewarded ? q.xp : 0), 0)
+   const skills = allSkills(subject)
+   const available = unlockedSkillIds(subject, courseProgress(useZenCore.getState()))
+   const current = skill ?? lesson.skills[0]
+   const candidate = skills[skills.indexOf(current) + 1]
+   const next = candidate && available.has(candidate.id) ? candidate : candidate ? current : skills[0]
+   const facts = funFacts.filter(f => f.subject === subject)
+-  const fact = facts[skills.indexOf(current) % facts.length]
++  const slides = [0, 1, 2].map(i => facts[(skills.indexOf(current) + i) % facts.length])
++  const behavior = reducedMotion ? 'instant' : 'smooth'
++
+ 
+   function resume() {
+     if (next === current) {
+@@ -75,26 +97,44 @@
+ 
+   return (
+     <section className="zc-brain-feed" aria-label={page}>
+-      <div className="zm-summary" key={page} data-course={subject} ref={panel}>
+-        <small className="zc-kicker">{page === 'result' ? 'Hasil latihan' : 'Insight'} · {title}</small>
+-        {page === 'result' ? <>
+-          <h2 tabIndex={-1}>{correct === questions.length ? 'Semua jawaban benar!' : 'Latihan selesai'}</h2>
+-          <div className="zm-score">
+-            <strong>{correct}/{questions.length}</strong> benar
+-            <div>{questions.map((q,i) => <span key={q.id} data-answer={attempt[q.id].skipped ? 'skip' : attempt[q.id].correct ? 'correct' : 'wrong'}
+-              aria-label={`Soal ${i+1}`}>{attempt[q.id].skipped ? '–' : attempt[q.id].correct ? '✓' : '×'}</span>)}</div>
+-            <p>{questions.length - correct - skipped} salah · {skipped} dilewati · +{xp} XP</p>
++      <div className="zc-feed-scroller zm-summary-pages" ref={panel} data-course={subject}>
++        <div className="zc-feed-item">
++          <PracticeResult title={title} questions={questions} attempt={attempt} onBack={back}
++            onInsight={() => {
++              insight.current?.focus({ preventScroll: true })
++              insight.current?.scrollIntoView({ behavior, block: 'start' })
++            }}
++          />
++        </div>
++        <div className="zc-feed-item" ref={insight} tabIndex={-1} aria-label="Insight">
++          <div className="zm-summary">
++            <small className="zc-kicker">Insight · {title}</small>
++            <CourseArt subject={subject} />
++            <div className="zc-curiosity__track" ref={track} tabIndex={0} onScroll={({ currentTarget }) => {
++              setSlide(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth))
++            }}>
++              {slides.map(fact => (
++                <article className="zc-curiosity__slide" key={fact.id}>
++                  <h2>{fact.headline}</h2>
++                  <p>{fact.body}</p>
++                  <small>{fact.source}</small>
++                </article>
++              ))}
++            </div>
++            <div className="zm-slide-controls">
++              <span aria-live="polite">Geser ke samping · {slide + 1}/3</span>
++              <div className="zc-carousel-dots">
++                {slides.map((fact, i) => (
++                  <button key={fact.id} aria-label={`Insight ${i + 1}`} className={slide === i ? 'is-active' : ''}
++                    onClick={() => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior })} />
++                ))}
++              </div>
++            </div>
++            <p className="zm-next">{next === current ? 'Ulangi latihan' : next === skills[0] ? 'Latihan ulang' : 'Berikutnya'} · {next.title}</p>
++            <button className="zc-btn zc-btn--primary" onClick={resume}>Continue Learning</button>
++            <button className="zc-btn zc-btn--ghost" onClick={back}>Kembali ke materi</button>
+           </div>
+-          <button className="zc-btn zc-btn--primary" onClick={() => setPage('insight')}>Lihat Insight</button>
+-        </> : <>
+-          <CourseArt subject={subject} />
+-          <h2 tabIndex={-1}>{fact.headline}</h2>
+-          <p>{fact.body}</p>
+-          <small>{fact.source}</small>
+-          <p className="zm-next">{next === current ? 'Ulangi latihan' : next === skills[0] ? 'Latihan ulang' : 'Berikutnya'} · {next.title}</p>
+-          <button className="zc-btn zc-btn--primary" onClick={resume}>Continue Learning</button>
+-        </>}
+-        <button className="zc-btn zc-btn--ghost" onClick={back}>Kembali ke materi</button>
++        </div>
+       </div>
+     </section>
+   )
+--- a/src/components/zencore/QuestionCard.tsx
++++ b/src/components/zencore/QuestionCard.tsx
+@@ -1,4 +1,3 @@
+-// changed by Cursor: inline explanation after answer; no per-answer result page
+ import { useEffect, useRef, useState } from 'react'
+ import type { AnswerRecord, Question } from '../../data/zencore/types'
+ import { InlineAnswerFeedback } from './InlineAnswerFeedback'
+@@ -7,36 +6,40 @@
+   question,
+   answer,
+   combo = 0,
++  reducedMotion,
+   onSubmit,
+   onSkip,
+-  onNext,
+   onFinish,
+ }: {
+   question: Question
+   answer?: AnswerRecord
+   combo?: number
++  reducedMotion: boolean
+   onSubmit: (input: { selectedOptionIds?: string[]; numericAnswer?: number }) => void
+   onSkip: () => void
+-  onNext: () => void
+   onFinish?: () => void
+ }) {
+-  const [retry, setRetry] = useState(false)
+-  const locked = Boolean(answer && !(retry && answer.skipped))
++  const locked = Boolean(answer && !answer.skipped)
+   const [selected, setSelected] = useState<string[]>(answer?.selectedOptionIds ?? [])
+   const [numeric, setNumeric] = useState(answer?.numericAnswer?.toString() ?? '')
+ 
+   const result = useRef<HTMLDivElement>(null)
+-  const wasLocked = useRef(locked)
++  function revealExplanation() {
++    const detail = result.current
++    detail?.focus({ preventScroll: true })
++    detail?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'instant' : 'smooth' })
++  }
+ 
+-  // Reveal new feedback on short screens without jumping to answers restored from storage.
++  const previous = useRef(answer)
+   useEffect(() => {
+-    if (locked && !wasLocked.current) {
+-      const detail = result.current
+-      detail?.focus({ preventScroll: true })
+-      detail?.scrollIntoView({ block: 'nearest' })
+-    }
+-    wasLocked.current = locked
+-  }, [locked])
++    if (answer && previous.current !== answer) revealExplanation()
++    previous.current = answer
++  }, [answer, reducedMotion])
++
++  const correctAnswer = question.type === 'numeric'
++    ? String(question.correctNumber)
++    : question.options?.filter(option => question.correctOptionIds?.includes(option.id))
++        .map(option => option.label).join(', ')
+ 
+   function toggleOption(id: string) {
+     if (locked) return
+@@ -60,108 +63,127 @@
+   }
+ 
+   return (
+-    <article className="zc-question-card" data-question={question.type}>
+-      <div className="zc-question-card__meta">
+-        <span>Tipe Soal: {question.type === "multiple" ? "Multiple Choice" : question.type === "numeric" ? "Isian" : "Single Choice"}</span>
+-        {locked && answer && !answer.skipped && <strong className={answer.correct?'zm-good':'zm-miss'}>Skor: {answer.correct?100:0}</strong>}
++    <>
++      <div className="zc-feed-item">
++        <article className="zc-question-card" data-question={question.type}>
++          <div className="zc-question-card__meta">
++            <span>Tipe Soal: {question.type === "multiple" ? "Multiple Choice" : question.type === "numeric" ? "Isian" : "Single Choice"}</span>
++            {locked && answer && !answer.skipped && <strong className={answer.correct?'zm-good':'zm-miss'}>Skor: {answer.correct?100:0}</strong>}
++          </div>
++          <h2 tabIndex={-1}>{question.type === 'single' ? 'Pilih satu jawaban' : question.type === 'multiple' ? 'Pilih semua jawaban yang benar.' : 'Masukkan angka'}</h2>
++          <p className="zm-prompt">{question.prompt}</p>
++          {question.type !== 'numeric' && question.options && (
++            <div className="zc-options" role="group" aria-label="Answer choices">
++              {question.options.map((option, i) => {
++                const isSelected = selected.includes(option.id)
++                const isCorrectChoice = locked && !answer?.skipped && question.correctOptionIds?.includes(option.id)
++                const isWrongPick = locked && isSelected && !isCorrectChoice
++                let state = isSelected ? 'is-selected' : ''
++                if (isCorrectChoice) state = 'is-correct'
++                else if (isWrongPick) state = 'is-wrong'
++                return (
++                  <button
++                    key={option.id}
++                    type="button"
++                    className={`zc-option ${state}`}
++                    aria-pressed={isSelected}
++                    disabled={locked}
++                    onClick={() => toggleOption(option.id)}
++                  >
++                    <span className="zc-option__mark" aria-hidden="true">
++                      {isCorrectChoice ? '✓' : isWrongPick ? '×' : question.type === 'multiple' ? isSelected ? '✓' : '' : String.fromCharCode(65 + i)}
++                    </span>
++                    {option.label}
++                  </button>
++                )
++              })}
++            </div>
++          )}
++
++          {question.type === 'numeric' && (
++            <label className="zc-numeric">
++              <span>Jawabanmu</span>
++              <input
++                inputMode="decimal"
++                enterKeyHint="done"
++                value={numeric}
++                disabled={locked}
++                onChange={e => setNumeric(e.target.value)}
++                onKeyDown={e => {
++                  if (e.key === 'Enter') submitNumeric()
++                }}
++                placeholder="Masukkan angka"
++              />
++            </label>
++          )}
++
++          {!locked && (
++            <div className="zc-question-actions">
++              {question.type !== 'numeric' && (
++                <button
++                  type="button"
++                  className="zc-btn zc-btn--primary"
++                  onClick={submitChoices}
++                  disabled={selected.length === 0}
++                >
++                  Periksa
++                </button>
++              )}
++              {question.type === 'numeric' && (
++                <button
++                  type="button"
++                  className="zc-btn zc-btn--primary"
++                  onClick={submitNumeric}
++                  disabled={!numeric.trim() || !Number.isFinite(Number(numeric.replace(',', '.')))}
++                >
++                  Periksa
++                </button>
++              )}
++              <button type="button" className="zc-btn zc-btn--ghost" onClick={onSkip}>
++                Lewati
++              </button>
++            </div>
++          )}
++
++        </article>
+       </div>
+-      <h2 tabIndex={-1}>{question.type === 'single' ? 'Pilih satu jawaban' : question.type === 'multiple' ? 'Pilih semua jawaban yang benar.' : 'Masukkan angka'}</h2>
+-      <p className="zm-prompt">{question.prompt}</p>
+-      {question.type !== 'numeric' && question.options && (
+-        <div className="zc-options" role="group" aria-label="Answer choices">
+-          {question.options.map((option, i) => {
+-            const isSelected = selected.includes(option.id)
+-            const isCorrectChoice = locked && question.correctOptionIds?.includes(option.id)
+-            const isWrongPick = locked && isSelected && !isCorrectChoice
+-            let state = isSelected ? 'is-selected' : ''
+-            if (isCorrectChoice) state = 'is-correct'
+-            else if (isWrongPick) state = 'is-wrong'
+-            return (
+-              <button
+-                key={option.id}
+-                type="button"
+-                className={`zc-option ${state}`}
+-                aria-pressed={isSelected}
+-                disabled={locked}
+-                onClick={() => toggleOption(option.id)}
+-              >
+-                <span className="zc-option__mark" aria-hidden="true">
+-                  {isCorrectChoice ? '✓' : isWrongPick ? '×' : question.type === 'multiple' ? isSelected ? '✓' : '' : String.fromCharCode(65 + i)}
+-                </span>
+-                {option.label}
+-              </button>
+-            )
+-          })}
++      {answer && (
++        <div className="zc-feed-item zm-explanation" tabIndex={-1} ref={result} aria-label="Pembahasan soal">
++          <section className="zc-question-card">
++            <div className="zc-question-card__meta">
++              <span>{question.topic}</span>
++              {!answer.skipped && <strong className={answer.correct ? 'zm-good' : 'zm-miss'}>
++                Skor: {answer.correct ? 100 : 0}
++              </strong>}
++            </div>
++            <h2>{question.prompt}</h2>
++            {answer.skipped ? (
++              <div className="zc-feedback is-incorrect" role="status">
++                <div className="zc-feedback__title">Dilewati</div>
++                <button type="button" className="zc-btn zc-btn--ghost" onClick={() => {
++                  result.current?.previousElementSibling?.scrollIntoView({
++                    block: 'start', behavior: reducedMotion ? 'instant' : 'smooth',
++                  })
++                }}>Coba lagi</button>
++              </div>
++            ) : (
++              <InlineAnswerFeedback
++                correct={answer.correct}
++                correctAnswer={correctAnswer}
++                explanation={question.explanation}
++                xp={answer.rewarded ? question.xp : 0}
++                combo={answer.correct ? Math.max(combo, 1) : 0}
++                alreadyRewarded={answer.correct && !answer.rewarded}
++              />
++            )}
++            {onFinish ? (
++              <button type="button" className="zc-btn zc-btn--primary" onClick={onFinish}>Lihat hasil</button>
++            ) : (
++              <p className="zc-muted">Scroll ke bawah untuk soal berikutnya ↓</p>
++            )}
++          </section>
+         </div>
+       )}
+-
+-      {question.type === 'numeric' && (
+-        <label className="zc-numeric">
+-          <span>Jawabanmu</span>
+-          <input
+-            inputMode="decimal"
+-            enterKeyHint="done"
+-            value={numeric}
+-            disabled={locked}
+-            onChange={e => setNumeric(e.target.value)}
+-            onKeyDown={e => {
+-              if (e.key === 'Enter') submitNumeric()
+-            }}
+-            placeholder="Masukkan angka"
+-          />
+-        </label>
+-      )}
+-
+-      {!locked && (
+-        <div className="zc-question-actions">
+-          {question.type !== 'numeric' && (
+-            <button
+-              type="button"
+-              className="zc-btn zc-btn--primary"
+-              onClick={submitChoices}
+-              disabled={selected.length === 0}
+-            >
+-              Periksa
+-            </button>
+-          )}
+-          {question.type === 'numeric' && (
+-            <button
+-              type="button"
+-              className="zc-btn zc-btn--primary"
+-              onClick={submitNumeric}
+-              disabled={!numeric.trim() || !Number.isFinite(Number(numeric.replace(',', '.')))}
+-            >
+-              Periksa
+-            </button>
+-          )}
+-          <button type="button" className="zc-btn zc-btn--ghost" onClick={() => { setRetry(false); onSkip() }}>
+-            Lewati
+-          </button>
+-        </div>
+-      )}
+-
+-      {locked && answer && (
+-        <div className="zc-answer-details" tabIndex={-1} ref={result}>
+-          {answer.skipped ? (
+-            <div className="zc-feedback is-incorrect" role="status">
+-              <div className="zc-feedback__title">Dilewati</div>
+-              <button type="button" className="zc-btn zc-btn--ghost" onClick={() => setRetry(true)}>Coba lagi</button>
+-              <p>{question.explanation}</p>
+-            </div>
+-          ) : (
+-            <InlineAnswerFeedback
+-              correct={answer.correct}
+-              explanation={question.explanation}
+-              xp={answer.rewarded ? question.xp : 0}
+-              combo={answer.correct ? Math.max(combo, 1) : 0}
+-              alreadyRewarded={answer.correct && !answer.rewarded}
+-            />
+-          )}
+-          <button type="button" className="zc-btn zc-btn--primary" onClick={onFinish ?? onNext}>
+-            {onFinish ? 'Lihat hasil' : 'Soal berikutnya'}
+-          </button>
+-        </div>
+-      )}
+-    </article>
++    </>
+   )
+ }
+--- a/src/components/zencore/InlineAnswerFeedback.tsx
++++ b/src/components/zencore/InlineAnswerFeedback.tsx
+@@ -1,12 +1,14 @@
+ // changed by Cursor: inline instant result with XP + combo
+ export function InlineAnswerFeedback({
+   correct,
++  correctAnswer,
+   explanation,
+   xp,
+   combo,
+   alreadyRewarded,
+ }: {
+   correct: boolean
++  correctAnswer?: string
+   explanation: string
+   xp: number
+   combo?: number
+@@ -22,6 +24,7 @@
+         )}
+         {correct && alreadyRewarded && <span className="zc-feedback__xp">XP sudah dihitung</span>}
+       </div>
++      <p className="zm-correct-answer">Jawaban benar: <strong>{correctAnswer}</strong></p>
+       <strong>Penjelasan</strong>
+       <p>{explanation}</p>
+     </div>
+--- a/src/practice.css
++++ b/src/practice.css
+@@ -50,3 +50,11 @@
+ @media(prefers-reduced-motion:reduce) {
+   :root:has([data-visual="Apple-like"]) button { transition:none; }
+ }
++
++[data-practice=true] .zm-explanation { outline: none; }
++.zm-correct-answer { margin-bottom: 14px; }
++[data-practice=true] .zm-summary-pages { margin-bottom: 0; }
++.zm-summary-pages .zc-feed-item { display: flex; flex-direction: column; outline: none; }
++.zm-summary-pages .zm-summary { flex: none; grid-template-columns: minmax(0, 1fr); overflow: visible; }
++.zm-summary-pages .zc-curiosity__slide { min-width: 0; scroll-snap-stop: always; display: grid; align-content: start; gap: 12px; }
++.zm-slide-controls { display: flex; align-items: center; justify-content: space-between; color: var(--mute); font-size: 14px; }
+--- a/src/navigation.ts
++++ b/src/navigation.ts
+@@ -2,7 +2,7 @@
+ import type { AppTab } from './components/zencore/BottomNavigation'
+ import { subjectTabs } from './data/zencore/subjects'
+ import { subcoursesFor } from './data/zencore/subcourses'
+-import { unlockedSkillIds } from './data/zencore/lessons'
++import { skillAnswerKey, unlockedSkillIds } from './data/zencore/lessons'
+ import type { SubjectId } from './data/zencore/types'
+ import { WORLD_ENABLED } from './features'
+ import { courseProgress, useZenCore } from './store/zencoreStore'
+@@ -85,9 +85,34 @@
+   apply(url({ tab: 'feed', subject, subcourse }), false)
+ }
+ 
++// Reloading an open exercise should keep its position without submitting answers again.
++const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
++const initial = useZenCore.getState()
++const resumeIndex = navigation?.type === 'reload' ? initial.feedIndex[initial.activeSubject] ?? 0 : 0
++
++function resumePractice() {
++  const { activeSubject, lessonFeed, skillAnswers, feedIndex } = useZenCore.getState()
++  if (!resumeIndex || activeSubject !== initial.activeSubject || !lessonFeed || resumeIndex >= lessonFeed.length) return
++  const attempt: typeof skillAnswers = {}
++  let lastTime = 0
++  for (const [i, item] of lessonFeed.slice(0, resumeIndex + 1).entries()) {
++    if (item.kind !== 'question' || !item.skillId) return
++    const record = skillAnswers[skillAnswerKey(item.skillId, item.questionId)]
++    if (!record || record.answeredAt < lastTime) {
++      if (i < resumeIndex) return
++      break
++    }
++    attempt[item.questionId] = record
++    lastTime = record.answeredAt
++  }
++  useZenCore.setState({ attempt, feedIndex: { ...feedIndex, [activeSubject]: resumeIndex } })
++  useZenCore.getState().persist()
++}
++
+ export function startNavigation() {
+   const restore = () => apply(location.hash, true)
+   restore()
++  resumePractice()
+   window.addEventListener('hashchange', restore)
+   return () => window.removeEventListener('hashchange', restore)
+ }
+--- a/src/visuals.css
++++ b/src/visuals.css
+@@ -116,10 +116,32 @@
+ .zm-summary .zc-course-art { width:96px; }
+ .zm-summary .zc-btn { min-height:48px; }
+ .zm-summary .zc-btn--ghost { border:none; background:none; }
+-.zm-score,.zm-next { padding:20px; border:var(--rule); background:var(--pane); border-radius:18px; }
+-.zm-score strong { font-size:3rem; letter-spacing:-.05em; }
+-.zm-score div { display:flex; gap:6px; margin:16px 0; }
+-.zm-score span { flex:1; text-align:center; line-height:36px; border-radius:8px; font-weight:750; background:var(--edge); }
+-.zm-score [data-answer=correct] { color:#075c40; background:#cef6e5; }
+-.zm-score [data-answer=wrong] { color:#982333; background:#ffdee0; }
++.zm-next { padding:20px; border:var(--rule); background:var(--pane); border-radius:18px; }
+ .zm-next { font-weight:600; margin-top:14px; }
++
++.zm-summary.zm-result { width:min(410px,var(--page)); gap:clamp(12px,2.8dvh,28px); text-align:center; padding:44px 0 12px; }
++.zm-summit { display:block; width:min(84%,36dvh); margin:0 auto 18px; }
++.zm-result h2 { font-size:clamp(26px,7vw,32px); letter-spacing:-.045em; }
++.zm-result header p { color:var(--mute); margin-top:4px; font-weight:500; }
++.zm-score { background:var(--pane); border:var(--rule); padding:clamp(14px,4vw,22px); border-radius:23px; box-shadow:0 6px 20px #0d304609; }
++.zm-result-stats { display:grid; grid-template-columns:1.25fr 1fr 1fr 1fr; padding:5px 0 20px; border-bottom:var(--rule); }
++.zm-result-stats > div { display:grid; gap:4px; color:var(--mute); font-size:13px; font-weight:500; }
++.zm-result-stats > div+div { border-left:var(--rule); }
++.zm-result-stats strong { display:flex; align-items:center; justify-content:center; gap:3px; font-size:clamp(22px,6vw,28px); color:var(--ink); font-variant-numeric:tabular-nums; }
++.zm-result-stats strong small { font-size:16px; font-weight:600; align-self:end; margin-bottom:3px; }
++.zm-result h3 { font-size:15px; text-align:left; margin:17px 0 11px; }
++.zm-result-choices { display:flex; gap:clamp(4px,1.6vw,8px); }
++.zm-result-choices button { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; min-height:56px; border-radius:12px; font-weight:650; font-size:15px; background:var(--zc-bg); border:var(--rule); }
++.zm-result-choices [data-status=benar] svg { color:var(--zc-correct); }
++.zm-result-choices [data-status=salah] svg { color:var(--zc-incorrect); }
++.zm-result-choices button:is(:hover,[aria-expanded=true]) { background:var(--tint); border-color:var(--zc-primary); }
++.zm-result-detail { margin-top:16px; display:grid; gap:8px; text-align:left; font-size:15px; }
++.zm-result-detail p:last-child { color:var(--mute); }
++.zm-result .zc-btn--ghost { background:var(--ink); color:var(--zc-bg); border-radius:16px; font-size:15px; }
++.zm-result .zc-btn--ghost:hover { background:color-mix(in srgb,var(--ink) 90%,var(--zc-bg)); }
++.zm-result-insight { display:grid; justify-items:center; gap:6px; min-height:44px; color:var(--mute); font-size:14px; font-weight:550; }
++@media(max-height:700px) {
++  .zm-summit { width:30dvh; margin-bottom:8px; }
++  .zm-result-stats { padding:0 0 12px; }
++  .zm-result h3 { margin:10px 0; }
++}
+--- /dev/null
++++ b/src/components/zencore/PracticeResult.tsx
+@@ -0,0 +1,95 @@
++import { useState } from 'react'
++import type { AnswerRecord, Question } from '../../data/zencore/types'
++
++function Summit() {
++  return (
++    <svg className="zm-summit" viewBox="0 0 320 160" aria-hidden="true">
++      <defs>
++        <linearGradient id="sky" x2="0" y2="1">
++          <stop stopColor="#ade7f8"/><stop offset="1" stopColor="#fff2c9"/>
++        </linearGradient>
++        <clipPath id="horizon"><path d="M8 145Q10 130 42 115C40 -24 277 -30 283 111Q307 122 312 145Q157 166 8 145"/></clipPath>
++      </defs>
++      <g clipPath="url(#horizon)">
++        <path fill="url(#sky)" d="M0 0h320v160H0z"/>
++        <circle cx="111" cy="76" r="40" fill="#fff2b8"/>
++        <circle cx="111" cy="76" r="31" fill="#ffcc55"/>
++        <path fill="white" d="M40 69q5-13 19-11q12-22 30 0q14-1 15 11zM211 86q3-12 13-10q12-22 29 0q15-2 18 10z"/>
++        <path fill="#72b5bf" d="M0 123L83 82l47 27 49-30 38 24 45-14 58 32v45H0z"/>
++        <path fill="#268f89" d="M46 151L157 65q10-8 20 0l111 90z"/>
++        <path fill="#15566a" d="M165 62l14 36-10 9 38 45h80L177 65q-6-5-12-3"/>
++        <path fill="#d9ffef" d="M130 86l27-21q10-8 20 0l28 23-25-8-8 10-13-12-12 10-2-7z"/>
++        <path fill="#66c798" d="M-5 112q85-22 157 17q75-37 171-19v61H0z"/>
++        <path fill="#157464" d="M0 119q93-9 170 19q91-29 150-18v43H0z"/>
++        <path fill="#ffde89" d="M101 161c10-22 107-21 74-32s-14-19-12-21c-10 15 53 14 34 29q-14 8-42 24z"/>
++        {[36,53,75,243,267,283].map((x,i)=>
++          <path key={x} fill="#104c50" transform={`translate(${x} ${144-i%3*4}) scale(${[.8,1.3,.7,.85,1.4,.7][i]})`} d="M-2 0v-7h-9l7-12h-4l8-18 8 18H4l7 12H2v7z"/>)}
++      </g>
++      <path stroke="#184159" strokeWidth="4" strokeLinecap="round" d="M167 63V9"/>
++      <path fill="#fc495a" d="M169 11c20-10 29 9 50 0l-9 14 8 11c-18 9-31-10-49 0z"/>
++      <path d="m179 22 4 4 9-10" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
++      <path fill="#ffba32" d="M37 32l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM270 39l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/>
++    </svg>
++  )
++}
++
++export function PracticeResult({ title, questions, attempt, onBack, onInsight }: {
++  title: string
++  questions: Question[]
++  attempt: Record<string, AnswerRecord>
++  onBack: () => void
++  onInsight: () => void
++}) {
++  const [selected, setSelected] = useState<number | null>(null)
++  const review = selected === null ? null : questions[selected]
++  const records = questions.map(q => attempt[q.id])
++  const correct = records.filter(a => a.correct).length
++  const skipped = records.filter(a => a.skipped).length
++  const xp = questions.reduce((sum, q) => sum + (attempt[q.id].rewarded ? q.xp : 0), 0)
++  const total = questions.length
++  return (
++    <div className="zm-summary zm-result">
++      <header>
++        <Summit />
++        <h2 tabIndex={-1}>{correct === total ? 'Semua benar!' : 'Latihan selesai!'}</h2>
++        <p>{title}</p>
++      </header>
++      <div className="zm-score">
++        <div className="zm-result-stats">
++          <div><strong>{correct}<small> / {total}</small></strong>Benar</div>
++          <div><strong>{total - correct - skipped}</strong>Salah</div>
++          <div><strong>{skipped}</strong>Dilewati</div>
++          <div><strong><svg width="15" height="21" viewBox="0 0 15 21" aria-hidden="true"><path fill="#ffb321" d="M9 0 0 12h6l-1 9L15 8H9z"/></svg>{xp}</strong>XP</div>
++        </div>
++        <h3>Tinjau jawaban</h3>
++        <div className="zm-result-choices">
++          {records.map((a,i) => {
++            const status = a.skipped ? 'dilewati' : a.correct ? 'benar' : 'salah'
++            return (
++              <button key={questions[i].id} aria-label={`Soal ${i+1}, ${status}`} aria-expanded={selected === i}
++                data-status={status} onClick={() => setSelected(selected === i ? null : i)}>
++                {i + 1}
++                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
++                  <path d={a.skipped ? 'M3 8h10' : a.correct ? 'm2 8 4 4 8-9' : 'M4 4l8 8M4 12l8-8'}
++                    stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
++                </svg>
++              </button>
++            )
++          })}
++        </div>
++        {review && <div className="zm-result-detail" aria-live="polite">
++          <strong>{review.prompt}</strong>
++          <p>Jawaban benar: <b>{review.type === 'numeric' ? review.correctNumber :
++            review.options?.filter(o => review.correctOptionIds?.includes(o.id)).map(o => o.label).join(', ')}</b></p>
++          <p>{review.explanation}</p>
++        </div>}
++      </div>
++      <button className="zc-btn zc-btn--ghost" onClick={onBack}>Kembali ke materi</button>
++      <button className="zm-result-insight" onClick={onInsight}>Scroll untuk lihat Insight
++        <svg width="20" height="15" viewBox="0 0 20 15" aria-hidden="true">
++          <path d="m4 2 6 5 6-5M4 8l6 5 6-5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" fill="none"/>
++        </svg>
++      </button>
++    </div>
++  )
++}
