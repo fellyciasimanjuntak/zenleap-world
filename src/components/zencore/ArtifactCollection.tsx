@@ -1,29 +1,23 @@
 // changed by Cursor: Collection screen for locked/unlocked artifacts
 import { artifacts, funFacts } from '../../data/zencore/feed'
+import { SubjectIcon } from './StudyArt'
+import { subjectTabs } from '../../data/zencore/subjects'
 import type { Artifact } from '../../data/zencore/types'
 
 export function ArtifactCollection({
   unlockedIds,
   savedFactIds,
-  onOpenFact,
 }: {
   unlockedIds: string[]
   savedFactIds: string[]
-  onOpenFact?: (factId: string) => void
 }) {
   const unlocked = new Set(unlockedIds)
 
   return (
     <section className="zc-collection-page">
       <header className="zc-page-header">
-        <p className="zc-kicker">Knowledge Artifacts</p>
-        <h1>Collection</h1>
-        <p className="zc-lede">
-          Intellectual discoveries and milestones. Saved facts stay separate from ownership.
-        </p>
-        <p className="zc-muted">
-          {unlockedIds.length} / {artifacts.length} unlocked
-        </p>
+        <h1>Koleksi</h1>
+        <span>{unlockedIds.length} dari {artifacts.length} artefak terbuka</span>
       </header>
       <div className="zc-artifact-grid">
         {artifacts.map((artifact: Artifact) => {
@@ -31,25 +25,28 @@ export function ArtifactCollection({
           const relatedSaved = artifact.relatedFactIds.filter(id => savedFactIds.includes(id))
           return (
             <article key={artifact.id} className={`zc-artifact-tile ${isOpen ? 'is-open' : 'is-locked'}`}>
-              <div className="zc-artifact-tile__glyph" style={{ color: isOpen ? artifact.accent : undefined }}>
-                {isOpen ? artifact.glyph : '?'}
-              </div>
-              <h2>{isOpen ? artifact.name : 'Locked artifact'}</h2>
+              <header>
+                <SubjectIcon subject={artifact.subject} />
+                <span>{subjectTabs.find(t => t.id === artifact.subject)?.label}</span>
+                {!isOpen && <svg aria-label="Terkunci" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
+                  <rect x="5" y="10" width="14" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>}
+              </header>
+              <h2>{artifact.name}</h2>
               <p>{isOpen ? artifact.historicalContext : artifact.unlockCondition}</p>
-              <p className="zc-muted">
-                {artifact.subject.replace(/-/g, ' ')}
-                {isOpen ? ` · ${artifact.era}` : ''}
-              </p>
+              {isOpen && <small>{artifact.era}</small>}
               {isOpen && relatedSaved.length > 0 && (
                 <div className="zc-related-facts">
-                  <span>Related saved facts</span>
+                  <span>Fakta terkait</span>
                   {relatedSaved.map(id => {
                     const fact = funFacts.find(f => f.id === id)
                     if (!fact) return null
                     return (
-                      <button key={id} type="button" onClick={() => onOpenFact?.(id)}>
-                        {fact.headline}
-                      </button>
+                      <details key={id}>
+                        <summary>{fact.headline}</summary>
+                        <p>{fact.body}</p>
+                      </details>
                     )
                   })}
                 </div>

@@ -1,0 +1,270 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 778904d..a6caa56 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -156,3 +156,5 @@ export default function App() {
+     </ThemeProvider>
+   )
+ }
++
++import './visuals.css'
+diff --git a/src/components/zencore/CourseArt.tsx b/src/components/zencore/CourseArt.tsx
+index b0ef747..fd0e808 100644
+--- a/src/components/zencore/CourseArt.tsx
++++ b/src/components/zencore/CourseArt.tsx
+@@ -6,7 +6,7 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+   const id = useId()
+   const paper = `url(#${id}-paper)`
+   const foil = `url(#${id}-foil)`
+-  const seam = '#a51a38'
++  const seam = 'var(--art-ink)'
+   const art = {
+     matematis: (
+       <g transform="rotate(-13 78 55)">
+@@ -14,7 +14,7 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path fill={paper} fillRule="evenodd" d="M39 11v76h83L39 11Zm17 37v24h27Z" />
+         <path fill={foil} d="M39 11v76l17-15V48Z" />
+         <path d="M60 87v-7m9 7v-4m9 4v-7m9 7v-4m9 4v-7" stroke={seam} strokeWidth="2"/>
+-        <path d="M72 21h22M83 10v22" stroke="#ff7469" strokeWidth="5" />
++        <path d="M72 21h22M83 10v22" stroke="#ffbb38" strokeWidth="5" />
+       </g>
+     ),
+     'verbal-logika': (
+@@ -22,20 +22,20 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path d="M66 37h58v40h-10v14L94 77H66Z" fill={foil}/>
+         <path d="M66 37h45L66 73Z" fill={seam}/>
+         <path d="M34 17h71v44H66L45 76V61H34Z" fill={paper}/>
+-        <path d="M45 61h21L45 76Z" fill="#ff9c8e"/>
++        <path d="M45 61h21L45 76Z" fill="var(--art-light)"/>
+         <path d="M49 33h40M49 44h26" stroke={seam} strokeWidth="4" strokeLinecap="round"/>
+       </g>
+     ),
+     'penalaran-realita': (
+       <g transform="translate(80 52)">
+         <circle r="39" stroke={paper} strokeWidth="5" />
+-        <circle r="32" stroke="#ffb4a4" strokeWidth="3" strokeDasharray="1.5 6.88"/>
++        <circle r="32" stroke="var(--art-tone)" strokeWidth="3" strokeDasharray="1.5 6.88"/>
+         <path d="M-46 0H46M0-46V46" stroke="#f7e4dc" opacity=".45" />
+         <g transform="rotate(34)">
+           <path d="M0-47 13 0 0 47-13 0Z" fill={paper} />
+           <path d="M0-47 13 0h-26Z" fill={foil} />
+           <path d="M0-47 13 0H0Z" fill={seam}/>
+-          <path d="M0 47-13 0H0Z" fill="#ffb6a4"/>
++          <path d="M0 47-13 0H0Z" fill="var(--art-light)"/>
+         </g>
+         <circle r="5" fill="#0e223e" stroke="white" strokeWidth="2"/>
+       </g>
+@@ -43,8 +43,8 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+     'pengetahuan-umum': (
+       <g transform="translate(78 52) rotate(-21)">
+         <circle r="37" fill={paper}/>
+-        <path d="M-34-13Q-5-2 34-13M-34 13Q-5 24 34 13M0-37V37" stroke="#d9827f" fill="none" strokeWidth="1.6"/>
+-        <ellipse rx="19" ry="37" stroke="#d9827f" strokeWidth="1.6" fill="none"/>
++        <path d="M-34-13Q-5-2 34-13M-34 13Q-5 24 34 13M0-37V37" stroke="var(--art-tone)" fill="none" strokeWidth="1.6"/>
++        <ellipse rx="19" ry="37" stroke="var(--art-tone)" strokeWidth="1.6" fill="none"/>
+         <path d="M-38-6C-82 5-30 9 0 9S82 5 38-6C72-4 70 16 0 16S-72-4-38-6Z" fill={foil}/>
+         <circle cx="49" cy="8" r="5" fill="#ff9072"/>
+       </g>
+@@ -54,25 +54,22 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path d="M32 27 78 38 125 27V81L78 92 32 80Z" fill={foil}/>
+         <path d="M78 38v54L32 80V27Z" fill={seam}/>
+         <path d="M38 18Q65 18 78 33Q95 18 119 18V72Q96 72 78 85Q61 72 38 72Z" fill={paper}/>
+-        <path d="M78 33Q94 18 119 18L78 85Z" fill="#ffbaaa"/>
++        <path d="M78 33Q94 18 119 18L78 85Z" fill="var(--art-light)"/>
+         <path d="M49 60 57 36 66 64M52 53l11 2" stroke={seam} strokeWidth="4" fill="none" strokeLinejoin="round"/>
+         <path d="M94 24 104 20V53L99 49 94 57Z" fill={foil}/>
+       </g>
+     ),
+   }
+   return (
+-    <svg className="zc-course-art" viewBox="0 0 144 104" fill="none" aria-hidden="true">
++    <svg className="zc-course-art" viewBox="23 -3 110 110" fill="none" aria-hidden="true">
+       <defs>
+         <linearGradient id={id + '-paper'} x2=".7" y2="1">
+-          <stop stopColor="#fff"/><stop offset=".6" stopColor="#fff4ec"/><stop offset="1" stopColor="#ffa799"/>
++          <stop stopColor="#fff"/><stop offset=".6" stopColor="#fff4ec"/><stop offset="1" stopColor="var(--art-light)"/>
+         </linearGradient>
+         <linearGradient id={id + '-foil'} x2="1" y2="1">
+-          <stop stopColor="#ff9a76"/><stop offset=".6" stopColor="#ff4652"/><stop offset="1" stopColor="#be1233"/>
++          <stop stopColor="var(--art-light)"/><stop offset=".6" stopColor="var(--art-tone)"/><stop offset="1" stopColor="var(--art-ink)"/>
+         </linearGradient>
+       </defs>
+-      <path d="M-5 89C39 90 53 1 154 11" stroke="#ffdbcf" strokeDasharray="3 4" opacity=".6"/>
+-      <path d="M20 106Q101 95 147 48M55 106Q106 97 147 57" stroke="#ff7c76" opacity=".5"/>
+-      <path d="M73 108Q118 97 147 64V108Z" fill={foil}/>
+       {art[subject]}
+     </svg>
+   )
+diff --git a/src/components/zencore/Home.tsx b/src/components/zencore/Home.tsx
+index 7ab64b0..3c8620f 100644
+--- a/src/components/zencore/Home.tsx
++++ b/src/components/zencore/Home.tsx
+@@ -1,3 +1,4 @@
++import { CourseArt } from './CourseArt'
+ import { ProgressBar } from "./ProgressBar"
+ import { useState } from 'react'
+ import { navigate, openSubject } from '../../navigation'
+@@ -82,10 +83,8 @@ export function Home() {
+               <button type="button" className="zm-subject-head"
+                 aria-label={`Selengkapnya: ${subjectNames[id]}`} aria-describedby={`zm-grade-${id}`}
+                 onClick={() => openSubject(id)}>
+-                <span className="zm-ring" aria-hidden="true" style={{ '--pct': pct + '%' } as React.CSSProperties}>
+-                  <span>{pct}%</span>
+-                </span>
+-                <span className="zm-subject-text"><strong>{subjectNames[id]}</strong><small>Selengkapnya</small><ProgressBar label={subjectNames[id]} done={done} total={total} /></span>
++                <CourseArt subject={id} />
++                <span className="zm-subject-text"><strong>{subjectNames[id]}</strong><small>{pct}% selesai</small><ProgressBar label={subjectNames[id]} done={done} total={total} /></span>
+                 <span className="zm-subject-side"><GradeStatus subject={id} id={`zm-grade-${id}`} /><span className="zm-caret" aria-hidden="true">›</span></span>
+               </button>
+               <button type="button" className="zm-subcourse-detail" aria-expanded={open}
+diff --git a/src/components/zencore/SubjectPath.tsx b/src/components/zencore/SubjectPath.tsx
+index 99bd8fc..1a1cd3d 100644
+--- a/src/components/zencore/SubjectPath.tsx
++++ b/src/components/zencore/SubjectPath.tsx
+@@ -1,3 +1,4 @@
++import { CourseArt } from './CourseArt'
+ import { navigate, openSubject, useRoute } from '../../navigation'
+ import { subcoursesFor } from '../../data/zencore/subcourses'
+ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+@@ -81,7 +82,6 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+   const completed = totals.filter(unit => unit.pct === 100).length
+   const done = totals.reduce((n, unit) => n + unit.done, 0)
+   const total = totals.reduce((n, unit) => n + unit.total, 0)
+-  const pct = total ? Math.floor(100 * done / total) : 0
+   const locked = !available.has(selectedSkill.id)
+ 
+   return (
+@@ -90,7 +90,7 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+         <button type="button" className="zm-back" onClick={() => openSubject('for-you')}>Beranda</button>
+         <header className="zm-course-hero">
+           <div className="zm-course-row">
+-            <span className="zm-ring" aria-hidden="true" style={{ '--pct': pct + '%' } as React.CSSProperties}><span>{pct}%</span></span>
++            <CourseArt subject={subject} />
+             <div><p>SUBCOURSE {course.id}</p><h1>{subjectNames[subject]}</h1></div>
+             <GradeStatus subject={subject} />
+           </div>
+diff --git a/src/style.css b/src/style.css
+index 312f3c9..d111d72 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -524,8 +524,6 @@ input, select { font-size: 16px; }
+ .zm-subject { padding: 7px; background: var(--pane); border: var(--rule); box-shadow: 0 2px 6px #1427480b; border-radius: 19px; }
+ .zm-subject-head, .zm-course-hero { background: linear-gradient(120deg, var(--zm-subject), var(--zm-subject-end)); color: white; border-radius: 13px; }
+ .zm-subject-head { min-height: 91px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px; width: 100%; text-align: left; }
+-.zm-ring { --ring-bg: #ffffff4d; flex: none; width: 48px; height: 48px; padding: 4px; background: conic-gradient(#fff var(--pct,0%),var(--ring-bg) 0); border-radius: 50%; display: grid; place-items: stretch; }
+-.zm-ring > span { background: var(--zm-subject); border-radius: 50%; display: grid; place-items: center; font-size: .84rem; font-weight: 800; }
+ .zm-subject-text strong { display: block; font-size: 1rem; }
+ .zm-subject-text small { display: block; margin-top: 4px; color: #fffffff0; font-size: .82rem; }
+ .zm-subject-side { display: grid; justify-items: end; align-self: stretch; align-content: space-between; gap: 2px; }
+@@ -566,8 +564,6 @@ input, select { font-size: 16px; }
+ .zm-path .zc-practice-cta--fast:enabled { background: color-mix(in srgb,var(--zm-subject) 12%,var(--pane)); }
+ @media (max-width: 355px) {
+   .zm-subject-head, .zm-course-row { gap: 7px; }
+-  .zm-ring { width: 36px; height: 36px; padding: 3px; }
+-  .zm-ring > span { font-size: .72rem; }
+   .zm-subject-text strong { font-size: .9rem; }
+   .zm-grade { padding-inline: 4px; }
+ }
+@@ -603,7 +599,6 @@ input, select { font-size: 16px; }
+ .zm-subcourses button:disabled { background: var(--zc-elevated); border-color: var(--edge); color: var(--mute); }
+ .zm-subcourses button > strong { font-size:.82rem; }
+ .zm-subcourses button > span:not(.zc-progress) { font-size: .72rem; }
+-.zm-ring { width: 52px; height: 52px; }
+ .zm-course-hero { border-radius: 18px; --zm-track: #0002; --zm-fill: #abf1c5; }
+ .zm-path .zc-course-unit.mastered { border-color:#b9e9dd; background:color-mix(in srgb,#3bc69c 5%,var(--pane)); }
+ .zm-path .zc-course-unit.mastered .zc-unit-number { background:#e7faf2; color:#087558; }
+@@ -613,7 +608,6 @@ input, select { font-size: 16px; }
+   .zc-app:has(.zm-home, .zm-path) { height: calc(100dvh - 28px); margin-block: 14px; border: 9px solid #121b2b; border-radius: 42px; overflow: hidden; box-shadow: 0 0 0 3px #344158,0 12px 35px #14274824; }
+ }
+ @media(max-width:360px) {
+-  .zm-ring { width: 37px; height: 37px; }
+   .zm-subject-head { gap:6px; }
+   .zm-subject-text strong { font-size:.9rem; }
+ }
+@@ -625,7 +619,6 @@ input, select { font-size: 16px; }
+ [data-course="pengetahuan-umum"] { --zm-start:#764fd2; --zm-subject-end:#cf85e6; --zm-subject:#5934ab; --zm-banner-ink:#170735; }
+ [data-course="english"] { --zm-start:#2563eb; --zm-subject-end:#76c5ff; --zm-subject:#1850a8; --zm-banner-ink:#051b37; }
+ .zm-subject-head, .zm-course-hero { background: linear-gradient(90deg,var(--zm-start),var(--zm-subject-end)); color: var(--zm-banner-ink); }
+-.zm-subject-head .zm-ring, .zm-course-hero .zm-ring { color:#fff; }
+ .zm-subject-text small, .zm-course-meta { color:inherit; }
+ .zm-subject-text small { font-weight:700; }
+ .zm-grade { color: var(--zm-banner-ink); background:#ffffff99; }
+diff --git a/src/visuals.css b/src/visuals.css
+new file mode 100644
+index 0000000..4ab224d
+--- /dev/null
++++ b/src/visuals.css
+@@ -0,0 +1,73 @@
++/* Keep the illustration footprint identical across visual styles. */
++.zc-course-art {
++  --art-tone: var(--zm-start);
++  --art-light: color-mix(in srgb, var(--art-tone) 38%, white);
++  --art-ink: color-mix(in srgb, var(--art-tone) 42%, #071431);
++  width:clamp(42px,14vw,62px);
++  display:block;
++  align-self:center;
++  overflow:visible;
++  filter:drop-shadow(0 2px 1px #14204438) drop-shadow(0 0 1px white);
++}
++.zm-grade { max-width:100px; color:#142034; }
++.zm-subject-text { min-width:0; overflow-wrap:anywhere; }
++.zm-subject-head .zm-subject-text small { font-size:.78rem; font-weight:550; }
++.zm-subject-head .zc-progress, .zm-course-hero .zc-progress { --track:#10213e26; }
++@media(max-width:380px) {
++  .zm-grade img { display:none; }
++  .zm-grade { max-width:64px; }
++  .zm-subject-head,.zm-course-row { gap:5px; padding-inline:4px; }
++}
++
++/* Apple-like */
++:root:has([data-visual="Apple-like"]) {
++  --font-body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
++  & .zm-intro h1 { font-weight:760; letter-spacing:-.055em; }
++  & .zm-brand, & .zm-subcourse-detail { color:var(--zc-primary); }
++  & :is(.zm-subject,.zc-course-unit,.zc-daily,.zm-skill-content,.zm-course-hero) {
++    border-radius:23px;
++    border-color:transparent;
++    background:var(--pane);
++    box-shadow:0 5px 18px #172e5510,0 1px 2px #182f5010;
++  }
++  & :is(.zm-subject-head,.zm-course-hero) {
++    background:linear-gradient(120deg,color-mix(in srgb,var(--zm-start) 14%,var(--pane)),var(--pane) 78%);
++    color:var(--ink);
++  }
++  & .zm-subject-head { box-shadow:none; }
++  & .zm-grade { background:var(--pane); color:var(--ink); border-radius:14px; }
++  & .zc-course-art { filter:drop-shadow(0 5px 4px #10296229) drop-shadow(0 1px 1px #1233); }
++  & .zm-subject-text strong { letter-spacing:-.03em; font-weight:650; }
++  & .zm-subject-text small { color:var(--mute); }
++  & :is(.zm-course-tabs button,.zc-practice-cta,.zc-btn,.zm-back,.zm-bottom-switch__trigger) { border-radius:999px; }
++  & .zc-progress { gap:0; overflow:hidden; border-radius:8px; }
++  & .zc-progress > span { border-radius:0; }
++  & .zc-progress i { background:var(--zm-start,var(--zc-primary))!important; }
++  & [data-practice=true] .zc-option { border-color:transparent; box-shadow:0 3px 14px #19345513; }
++  & [data-practice=true] .zc-option[aria-pressed=true] { border-color:var(--zc-primary); }
++}
++/* Atlas */
++:root:has([data-visual="Atlas"]) {
++  --font-display:Georgia,'Times New Roman',serif;
++  & :is(h1,h2,.zm-subject-text strong,.zc-course-unit strong,.zc-question-card h2) {
++    font-family:var(--font-display); letter-spacing:-.02em; font-weight:bold;
++  }
++  & :is(.zm-brand,.zm-subcourse-detail,.zm-course-row p,.zc-question-card__meta,.zm-tree-title small) {
++    font:600 .75rem/1.45 ui-monospace,monospace; letter-spacing:.06em; text-transform:uppercase;
++  }
++  & :is(.zm-subject,.zc-course-unit,.zc-daily,.zm-skill-content,.zm-course-hero,[data-practice=true] .zc-option) {
++    border-radius:5px; border:1px solid var(--ink); box-shadow:3px 3px var(--ink);
++  }
++  & :is(.zm-subject-head,.zm-course-hero) {
++    color:var(--ink);
++    background:repeating-radial-gradient(ellipse at 8% 115%,transparent 0 9px,color-mix(in srgb,var(--zm-start) 16%,transparent) 10px 11px),
++      color-mix(in srgb,var(--zm-start) 9%,var(--pane));
++    border-radius:3px; border-left:4px solid var(--zm-start);
++  }
++  & .zm-grade { background:var(--pane); border-radius:2px; outline:1px solid var(--edge); color:var(--ink); }
++  & .zc-course-art { filter:drop-shadow(1px 2px 0 var(--ink)); }
++  & .zc-course-art path:not([stroke]) { stroke:var(--ink); stroke-width:1.5; }
++  & :is(.zm-course-tabs button,.zc-practice-cta,.zc-btn,.zm-back,.zm-bottom-switch__trigger,.zm-subcourses button,.zc-progress span,.zc-option__mark,.zm-skill-node,.zc-unit-number) { border-radius:3px; }
++  & .zc-btn--primary { box-shadow:2px 3px var(--ink); }
++  & [data-practice=true] .zc-question-card h2 { font-size:1.2rem; }
++}

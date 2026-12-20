@@ -19,82 +19,30 @@ export type ThemeTokens = {
   border: string
 }
 
-export type SubjectTheme = {
-  id: SubjectId
-  primary: string
-  background: string
-  elevated: string
-  card: string
-  border: string
-}
-
-/** Subject identities override background / primary / elevated while keeping semantic answer colors. */
-export const subjectThemes: Record<SubjectId, SubjectTheme> = {
-  'for-you': {
-    id: 'for-you',
-    primary: '#DDFB60',
-    background: '#101014',
-    elevated: '#22251B',
-    card: '#1A1C16',
-    border: '#353A2C',
-  },
-  matematis: {
-    id: 'matematis',
-    primary: '#60A5FA',
-    background: '#0D1420',
-    elevated: '#19283D',
-    card: '#121C2B',
-    border: '#2A3C55',
-  },
-  'verbal-logika': {
-    id: 'verbal-logika',
-    primary: '#FF647C',
-    background: '#190F17',
-    elevated: '#30202B',
-    card: '#23151F',
-    border: '#4A3140',
-  },
-  'penalaran-realita': {
-    id: 'penalaran-realita',
-    primary: '#FFB454',
-    background: '#19140E',
-    elevated: '#30251A',
-    card: '#231B13',
-    border: '#4A3A2A',
-  },
-  'pengetahuan-umum': {
-    id: 'pengetahuan-umum',
-    primary: '#B49AFF',
-    background: '#151020',
-    elevated: '#282039',
-    card: '#1C162B',
-    border: '#3D3454',
-  },
-  english: {
-    id: 'english',
-    primary: '#4DE2C5',
-    background: '#0D1918',
-    elevated: '#19302D',
-    card: '#122421',
-    border: '#2A4A45',
-  },
-}
+export const subjectThemes = {
+  'for-you': { lightPrimary: '#c21733', primary: '#ff818a' },
+  matematis: { lightPrimary: '#355d9c', primary: '#96b7f0' },
+  'verbal-logika': { lightPrimary: '#845c33', primary: '#dab48d' },
+  'penalaran-realita': { lightPrimary: '#286857', primary: '#8cc5b5' },
+  'pengetahuan-umum': { lightPrimary: '#68588b', primary: '#bdb1db' },
+  english: { lightPrimary: '#316477', primary: '#91c3d7' },
+} satisfies Record<SubjectId, { lightPrimary: string; primary: string }>
 
 export const themes: Record<ThemeId, ThemeTokens> = {
   default: {
     id: 'default',
-    label: 'ZenCore Dark',
-    appBg: '#101014',
-    card: '#1C1B25',
-    elevated: '#292735',
-    primary: '#DDFB60',
+    label: 'ZenMax',
+    appBg: '#091525',
+    card: '#102238',
+    elevated: '#1a3049',
+    primary: '#ff818a',
     curiosity: '#A995FF',
     combo: '#FF9255',
-    correct: '#B8F568',
+    correct: '#8ed3b8',
     incorrect: '#FF647C',
     text: '#F7F7FA',
-    textSecondary: '#A8A6B5',
-    border: '#353341',
+    textSecondary: '#acbcd0',
+    border: '#253a52',
   },
   'arcade-neon': {
     id: 'arcade-neon',
@@ -143,11 +91,40 @@ export const themes: Record<ThemeId, ThemeTokens> = {
   },
 }
 
-export function applyThemeTokens(tokens: ThemeTokens, root: HTMLElement = document.documentElement) {
+const lightThemes: Record<ThemeId, Pick<ThemeTokens, 'primary' | 'curiosity' | 'combo'>> = {
+  default: { primary: subjectThemes['for-you'].lightPrimary, curiosity: '#6233ac', combo: '#943b00' },
+  'arcade-neon': { primary: '#006846', curiosity: '#005c82', combo: '#a01476' },
+  'cozy-editorial': { primary: '#805707', curiosity: '#704294', combo: '#8b3d22' },
+  'cosmic-fantasy': { primary: '#065e85', curiosity: '#5937ab', combo: '#894100' },
+}
+
+export function getTheme(id: ThemeId, lightMode: boolean): ThemeTokens {
+  if (!lightMode) return themes[id]
+  return {
+    ...themes[id],
+    ...lightThemes[id],
+    appBg: '#f4f6fa',
+    card: '#ffffff',
+    elevated: '#eef1f6',
+    border: '#dce3ec',
+    text: '#0c2340',
+    textSecondary: '#495366',
+    correct: '#12632f',
+    incorrect: '#ad1738',
+  }
+}
+
+export function applyTheme(id: ThemeId, subject: SubjectId, lightMode: boolean) {
+  const root = document.documentElement
+  const tokens = getTheme(id, lightMode)
+  root.dataset.subject = subject
+  root.dataset.mode = lightMode ? 'light' : 'dark'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tokens.appBg)
   root.style.setProperty('--zc-bg', tokens.appBg)
   root.style.setProperty('--zc-card', tokens.card)
   root.style.setProperty('--zc-elevated', tokens.elevated)
   root.style.setProperty('--zc-primary', tokens.primary)
+  root.style.setProperty('--zc-accent', tokens.primary)
   root.style.setProperty('--zc-curiosity', tokens.curiosity)
   root.style.setProperty('--zc-combo', tokens.combo)
   root.style.setProperty('--zc-correct', tokens.correct)
@@ -155,14 +132,4 @@ export function applyThemeTokens(tokens: ThemeTokens, root: HTMLElement = docume
   root.style.setProperty('--zc-text', tokens.text)
   root.style.setProperty('--zc-text-secondary', tokens.textSecondary)
   root.style.setProperty('--zc-border', tokens.border)
-}
-
-export function applySubjectTheme(subject: SubjectId, root: HTMLElement = document.documentElement) {
-  const s = subjectThemes[subject]
-  root.style.setProperty('--zc-bg', s.background)
-  root.style.setProperty('--zc-card', s.card)
-  root.style.setProperty('--zc-elevated', s.elevated)
-  root.style.setProperty('--zc-primary', s.primary)
-  root.style.setProperty('--zc-border', s.border)
-  root.dataset.subject = subject
 }

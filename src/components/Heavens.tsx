@@ -91,13 +91,15 @@ function Celestial({i,level,glow}:{i:number;level:number;glow:THREE.Texture}){
     {(labels||hovered)&&<Html center position={[0,radius+.17,0]} style={{pointerEvents:'none'}}><span className="tag">{skyNames[i]}</span></Html>}
   </group>
 }
-export function Heavens(){
+export function Heavens({ daylight }: { daylight: boolean }){
   const field=useMemo(starField,[]), glow=useMemo(glowTexture,[])
   const math=useWorld(s=>s.math),read=useWorld(s=>s.reading),thinking=useWorld(s=>s.thinking)
   return <>
+    {daylight ? <color attach="background" args={['#c4e7ff']} /> : <>
     <mesh renderOrder={-4}><sphereGeometry args={[92,48,32]}/><shaderMaterial side={THREE.BackSide} depthWrite={false} vertexShader={sphereVertex} fragmentShader={skyFrag}/></mesh>
     <points geometry={field} renderOrder={-3}><pointsMaterial size={.115} vertexColors sizeAttenuation transparent opacity={.8} depthWrite={false}/></points>
-    {[0,1,2].map(i=><Line key={i} points={[skyPoints[2+i],skyPoints[2+(i+1)%3]]} color="#b8d8ff" transparent
+    </>}
+    {[0,1,2].map(i=><Line key={i} points={[skyPoints[2+i],skyPoints[2+(i+1)%3]]} color={daylight ? '#37618a' : '#b8d8ff'} transparent
       opacity={.12+Math.min(thinking[i],thinking[(i+1)%3])*.006} lineWidth={.85}/>)}
     {[math,read,...thinking].map((level,i)=><Celestial key={i} i={i} level={level} glow={glow}/>)}
   </>

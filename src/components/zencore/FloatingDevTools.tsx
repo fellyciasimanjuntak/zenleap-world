@@ -1,3 +1,4 @@
+import { WORLD_ENABLED } from '../../features'
 // changed by Cursor: floating developer panel available on every screen
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { getQuestion } from '../../data/zencore/feed'
@@ -63,15 +64,14 @@ export function FloatingDevTools({
     setOpen(v => !v)
   }
 
+  // changed by Cursor: simulate next unanswered question; open SessionResult after 7
   function simulate(correct: boolean) {
+    const state = useZenCore.getState()
     const feed = ensureFeed(activeSubject)
     const item =
-      feed[feedIndex]?.kind === 'question'
-        ? feed[feedIndex]
-        : feed[feedIndex]?.kind === 'answer-result'
-          ? feed[feedIndex]
-          : feed.find(f => f.kind === 'question' && !useZenCore.getState().answers[f.questionId])
-    if (!item || (item.kind !== 'question' && item.kind !== 'answer-result')) return
+      feed.find(f => f.kind === 'question' && !state.answers[f.questionId]) ??
+      (feed[feedIndex]?.kind === 'question' ? feed[feedIndex] : undefined)
+    if (!item || item.kind !== 'question') return
     const q = getQuestion(item.questionId)
     if (!q) return
     if (q.type === 'numeric') {
@@ -79,14 +79,12 @@ export function FloatingDevTools({
         questionId: q.id,
         numericAnswer: correct ? q.correctNumber : (q.correctNumber ?? 0) + 7,
       })
-      return
-    }
-    if (correct) {
+    } else if (correct) {
       submitAnswer({ questionId: q.id, selectedOptionIds: q.correctOptionIds })
-      return
+    } else {
+      const wrong = q.options?.find(o => !(q.correctOptionIds ?? []).includes(o.id))?.id ?? '__wrong__'
+      submitAnswer({ questionId: q.id, selectedOptionIds: [wrong] })
     }
-    const wrong = q.options?.find(o => !(q.correctOptionIds ?? []).includes(o.id))?.id ?? '__wrong__'
-    submitAnswer({ questionId: q.id, selectedOptionIds: [wrong] })
   }
 
   return (
@@ -119,6 +117,14 @@ export function FloatingDevTools({
             </select>
           </label>
 
+          <label className="zc-toggle">
+            <input
+              type="checkbox"
+              checked={settings.lightMode}
+              onChange={e => updateSettings({ lightMode: e.target.checked })}
+            />
+            Light mode
+          </label>
           <label>
             Cosmetic theme
             <select
@@ -208,41 +214,45 @@ export function FloatingDevTools({
             <button type="button" onClick={onJumpMistake}>Review mistakes</button>
           </div>
 
-          <h3>World progression</h3>
-          <div className="zc-devtools__row">
-            <button type="button" onClick={() => world.set({ night: !world.night })}>Night</button>
-            <button type="button" onClick={() => world.set({ labels: !world.labels })}>Labels</button>
-            <button type="button" onClick={() => world.set({ paused: !world.paused })}>Pause</button>
-          </div>
-          <label>
-            Math sky
-            <input type="range" min={0} max={100} value={world.math} onChange={e => world.setMath(e.target.valueAsNumber)} />
-          </label>
-          <label>
-            Reading sky
-            <input type="range" min={0} max={100} value={world.reading} onChange={e => world.setReading(e.target.valueAsNumber)} />
-          </label>
-          {world.domains.slice(0, 3).map(d => (
-            <label key={d.id}>
-              {d.name}
-              <input type="range" min={0} max={100} value={d.level} onChange={e => world.setDomain(d.id, e.target.valueAsNumber)} />
-            </label>
-          ))}
-          {gwsCourses.slice(0, 2).map(course => (
-            <label key={course}>
-              GWS · {course}
-              <input
-                type="range"
-                min={0}
-                max={10000}
-                value={world.gwsXp[course] ?? 0}
-                onChange={e => world.setGws(course, e.target.valueAsNumber)}
-              />
-            </label>
-          ))}
+          {WORLD_ENABLED && (
+            <>
+              <h3>World progression</h3>
+              <div className="zc-devtools__row">
+                <button type="button" onClick={() => world.set({ night: !world.night })}>Night</button>
+                <button type="button" onClick={() => world.set({ labels: !world.labels })}>Labels</button>
+                <button type="button" onClick={() => world.set({ paused: !world.paused })}>Pause</button>
+              </div>
+              <label>
+                Math sky
+                <input type="range" min={0} max={100} value={world.math} onChange={e => world.setMath(e.target.valueAsNumber)} />
+              </label>
+              <label>
+                Reading sky
+                <input type="range" min={0} max={100} value={world.reading} onChange={e => world.setReading(e.target.valueAsNumber)} />
+              </label>
+              {world.domains.slice(0, 3).map(d => (
+                <label key={d.id}>
+                  {d.name}
+                  <input type="range" min={0} max={100} value={d.level} onChange={e => world.setDomain(d.id, e.target.valueAsNumber)} />
+                </label>
+              ))}
+              {gwsCourses.slice(0, 2).map(course => (
+                <label key={course}>
+                  GWS · {course}
+                  <input
+                    type="range"
+                    min={0}
+                    max={10000}
+                    value={world.gwsXp[course] ?? 0}
+                    onChange={e => world.setGws(course, e.target.valueAsNumber)}
+                  />
+                </label>
+              ))}
+            </>
+          )}
 
           <div className="zc-devtools__row">
-            <button type="button" onClick={() => world.reset()}>Reset world</button>
+            {WORLD_ENABLED && <button type="button" onClick={() => world.reset()}>Reset world</button>}
             <button type="button" className="zc-danger" onClick={resetProgress}>Reset prototype</button>
           </div>
         </aside>

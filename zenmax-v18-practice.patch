@@ -1,0 +1,1292 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 778904d..a6caa56 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -156,3 +156,5 @@ export default function App() {
+     </ThemeProvider>
+   )
+ }
++
++import './visuals.css'
+diff --git a/src/components/ProfileOverview.tsx b/src/components/ProfileOverview.tsx
+index 5906444..c40d2bf 100644
+--- a/src/components/ProfileOverview.tsx
++++ b/src/components/ProfileOverview.tsx
+@@ -1,9 +1,11 @@
++import { ProgressBar } from './zencore/ProgressBar'
+ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import { useWorld } from '../store/worldStore'
+ import { gwsCourses, gwsLevelFromXp, gwsPhaseFromXp, settlementPhaseNames, nearestLevelUp, shipTier, xpToNextLevel } from '../data/rules'
+ 
+-function Bar({ value, color='yellow' }: { value:number; color?:'yellow'|'green'|'mint' }) {
+-  return <span className={'profile-bar '+color}><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></span>
++function LevelBar({ label, done }: { label: string; done: number }) {
++  const value = Math.min(100, Math.max(0, done))
++  return <ProgressBar label={label} done={value} total={100} valueText={`${Math.round(value)}%`} />
+ }
+ 
+ export function ProfileOverview({ children, onFullscreen, onDeveloper }: { children: ReactNode; onFullscreen:()=>void; onDeveloper:()=>void }) {
+@@ -31,10 +33,10 @@ export function ProfileOverview({ children, onFullscreen, onDeveloper }: { child
+         <div className="profile-actions"><button className="primary-action">Bagikan ke Story</button><button>Download gambar</button><button onClick={onFullscreen}>Buka dunia penuh</button></div>
+         <div className="near-level"><span>Paling dekat naik level</span><b>{closest?xpToNextLevel(closest.xp):0} XP lagi, {closest?.name ?? 'semua skill'} naik ke Lv {closest?Math.floor(closest.xp/100)+1:100}</b></div>
+         <nav className="profile-tabs" aria-label="Peta dunia"><button className={tab==='sky'?'active':''} onClick={()=>setTab('sky')}>Langit</button><button className={tab==='islands'?'active':''} onClick={()=>setTab('islands')}>Pulau</button><button className={tab==='civilization'?'active':''} onClick={()=>setTab('civilization')}>Peradaban</button><button className={tab==='ships'?'active':''} onClick={()=>setTab('ships')}>Kapal</button><button className={tab==='passport'?'active':''} onClick={()=>setTab('passport')}>Passport</button></nav>
+-        {tab==='sky'&&<section><h3 className="section-title sky-title">Langit · Peta Kemampuan</h3><div className="critical-row"><b>Rasi Critical Thinking</b><strong>Lv {critical}</strong></div>{w.thinking.map((v,i)=><div className="stat-row" key={i}><span>{['Scientific Thinking','Logical Reasoning','Analytical Thinking'][i]}</span><Bar value={v} /><strong>Lv {v}</strong></div>)}<div className="subsection">Skill dasar</div><div className="stat-row"><span>Quantitative Reasoning <em>· matahari redup</em></span><Bar value={w.math}/><strong>Lv {w.math}</strong></div><div className="stat-row"><span>Reading Comprehension <em>· bulan separuh</em></span><Bar value={w.reading}/><strong>Lv {w.reading}</strong></div></section>}
+-        {tab==='islands'&&<section><h3 className="section-title land-title">Pulau · Peta Realita</h3>{w.domains.map(d=><div className="stat-row" key={d.id}><span>{d.name}</span><Bar value={d.level} color="green"/><strong>Lv {d.level}</strong></div>)}<p className="muted-note">1 wilayah masih berkabut, belum ada latihannya</p></section>}
+-        {tab==='civilization'&&<section><h3 className="section-title land-title">Peradaban · General Working Skills</h3><div className="civilization-empty"><b>{settlementPhaseNames[gwsPhaseFromXp(w.gwsXp)]}</b><span>{gwsPhaseFromXp(w.gwsXp)?`Skala permukiman global · GWS level ${gwsLevelFromXp(w.gwsXp)}.`:'Bangunan muncul setelah course General Working Skills pertama selesai.'}</span></div>{gwsCourses.map(course=><div className="stat-row" key={course}><span>{course}</span><Bar value={Math.min(100,(w.gwsXp[course]??0)/100)} color="green"/><strong>Lv {Math.floor((w.gwsXp[course]??0)/100)}</strong></div>)}</section>}
+-        {tab==='ships'&&<section><h3 className="section-title ocean-title">Lautan · Bahasa</h3>{w.languages.map(l=><div className="stat-row" key={l.id}><span>{l.name} <em>· {l.scale}</em></span><Bar value={shipTier(l)*16.666} color="mint"/><strong>{l.proficiency}</strong></div>)}</section>}
++        {tab==='sky'&&<section><h3 className="section-title sky-title">Langit · Peta Kemampuan</h3><div className="critical-row"><b>Rasi Critical Thinking</b><strong>Lv {critical}</strong></div>{w.thinking.map((v,i)=><div className="stat-row" key={i}><span>{['Scientific Thinking','Logical Reasoning','Analytical Thinking'][i]}</span><LevelBar label={['Scientific Thinking','Logical Reasoning','Analytical Thinking'][i]} done={v} /><strong>Lv {v}</strong></div>)}<div className="subsection">Skill dasar</div><div className="stat-row"><span>Quantitative Reasoning <em>· matahari redup</em></span><LevelBar label="Quantitative Reasoning" done={w.math} /><strong>Lv {w.math}</strong></div><div className="stat-row"><span>Reading Comprehension <em>· bulan separuh</em></span><LevelBar label="Reading Comprehension" done={w.reading} /><strong>Lv {w.reading}</strong></div></section>}
++        {tab==='islands'&&<section><h3 className="section-title land-title">Pulau · Peta Realita</h3>{w.domains.map(d=><div className="stat-row" key={d.id}><span>{d.name}</span><LevelBar label={d.name} done={d.level} /><strong>Lv {d.level}</strong></div>)}<p className="muted-note">1 wilayah masih berkabut, belum ada latihannya</p></section>}
++        {tab==='civilization'&&<section><h3 className="section-title land-title">Peradaban · General Working Skills</h3><div className="civilization-empty"><b>{settlementPhaseNames[gwsPhaseFromXp(w.gwsXp)]}</b><span>{gwsPhaseFromXp(w.gwsXp)?`Skala permukiman global · GWS level ${gwsLevelFromXp(w.gwsXp)}.`:'Bangunan muncul setelah course General Working Skills pertama selesai.'}</span></div>{gwsCourses.map(course=><div className="stat-row" key={course}><span>{course}</span><LevelBar label={course} done={Math.min(100,(w.gwsXp[course]??0)/100)} /><strong>Lv {Math.floor((w.gwsXp[course]??0)/100)}</strong></div>)}</section>}
++        {tab==='ships'&&<section><h3 className="section-title ocean-title">Lautan · Bahasa</h3>{w.languages.map(l=><div className="stat-row" key={l.id}><span>{l.name} <em>· {l.scale}</em></span><LevelBar label={l.name} done={shipTier(l)*16.666} /><strong>{l.proficiency}</strong></div>)}</section>}
+         {tab==='passport'&&<section><h3 className="section-title passport-title">Passport · Wilayah dunia</h3><div className="passport-grid">{['Indonesia','Asia','Afrika','Eropa','Amerika','Oseania','Kutub'].map(region=><div className="passport-stamp" key={region}><b>?</b><span>{region}</span></div>)}</div><p className="muted-note">Stamp muncul setelah lesson pertama di wilayah tersebut.</p></section>}
+         <div className="profile-bottom-space" />
+       </aside>
+diff --git a/src/components/zencore/BrainFeed.tsx b/src/components/zencore/BrainFeed.tsx
+index 25a63a9..fa53fd9 100644
+--- a/src/components/zencore/BrainFeed.tsx
++++ b/src/components/zencore/BrainFeed.tsx
+@@ -1,173 +1,19 @@
+-import { navigate, openSubject } from '../../navigation'
+-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+-import {
+-  getCuriosityBreak,
+-  getFact,
+-  getQuestion,
+-} from '../../data/zencore/feed'
+-import { getLesson, getSkill, skillAnswerKey } from '../../data/zencore/lessons'
++import { openSubject } from '../../navigation'
++import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
++import { Practice } from './Practice'
+ import { subjectTabs } from '../../data/zencore/subjects'
+ import { useZenCore } from '../../store/zencoreStore'
+-import { CuriosityCarousel } from './CuriosityCarousel'
+ import { Home } from './Home'
+ import { SubjectPath } from './SubjectPath'
+-import { QuestionCard } from './QuestionCard'
+ 
+ const subjectOrder = subjectTabs.map(t => t.id)
+ 
+ export function BrainFeed() {
+   const activeSubject = useZenCore(s => s.activeSubject)
+-  const feedIndex = useZenCore(s => s.feedIndex[activeSubject] ?? 0)
+-  const setFeedIndex = useZenCore(s => s.setFeedIndex)
+-  const globalAnswers = useZenCore(s => s.answers)
+-  const skillAnswers = useZenCore(s => s.skillAnswers)
+-  const submitAnswer = useZenCore(s => s.submitAnswer)
+-  const skipQuestion = useZenCore(s => s.skipQuestion)
+-  const savedFactIds = useZenCore(s => s.savedFactIds)
+-  const toggleSaveFact = useZenCore(s => s.toggleSaveFact)
+-  const markFactViewed = useZenCore(s => s.markFactViewed)
+-  const settings = useZenCore(s => s.settings)
+-  const combo = useZenCore(s => s.stats.streak)
+   const activeLessonId = useZenCore(s => s.activeLessonId)
+-  const lessonFeed = useZenCore(s => s.lessonFeed)
+-
+-  const showPath = !activeLessonId
+-  const feed = lessonFeed ?? []
+-  const answers = useMemo(() => {
+-    if (!lessonFeed) return globalAnswers
+-    const records: typeof globalAnswers = {}
+-    for (const item of lessonFeed) {
+-      if (item.kind === 'question' && item.skillId) {
+-        records[item.questionId] = skillAnswers[skillAnswerKey(item.skillId, item.questionId)]
+-      }
+-    }
+-    return records
+-  }, [lessonFeed, globalAnswers, skillAnswers])
+-  const skill = activeLessonId ? getSkill(activeLessonId) : undefined
+-  const lesson = activeLessonId
+-    ? getLesson(activeLessonId) ?? (skill ? getLesson(skill.lessonId) : undefined)
+-    : undefined
+-  const practiceTitle = skill?.title ?? lesson?.title
+-
+-  const scrollerRef = useRef<HTMLDivElement>(null)
+   const [slide, setSlide] = useState('')
+   const gesture = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)
+-  const lastIndexRef = useRef(feedIndex)
+-  const nextFocus = useRef<number | null>(null)
+-  useEffect(() => {
+-    if (nextFocus.current !== feedIndex) return
+-    const child = scrollerRef.current?.children[feedIndex]
+-    child?.querySelector('h2')?.focus({preventScroll:true})
+-    if (child && Math.abs((scrollerRef.current?.scrollTop ?? 0) - feedIndex * child.clientHeight) < 1) nextFocus.current = null
+-  }, [feedIndex])
+-
+-  const wasPracticing = useRef(false)
+-  useEffect(() => {
+-    if (showPath && wasPracticing.current) {
+-      document.querySelector<HTMLButtonElement>('.zc-unit-toggle[aria-expanded=true]')?.focus({preventScroll:true})
+-    }
+-    wasPracticing.current = !showPath
+-  }, [showPath])
+-
+-  const questions = feed.filter(item => item.kind === 'question')
+-  const current = feed[feedIndex]
+-  const questionLocked = current?.kind === 'question' && !answers[current.questionId]
+-
+-  useEffect(() => {
+-    lastIndexRef.current = feedIndex
+-  }, [feedIndex, activeSubject, activeLessonId])
+-
+-  useEffect(() => {
+-    const el = scrollerRef.current
+-    if (!el || showPath) return
+-    nextFocus.current = null
+-    el.scrollTop = feedIndex * el.clientHeight
+-    el.children[feedIndex]?.querySelector('h2')?.focus({preventScroll:true})
+-  }, [activeSubject, activeLessonId, lessonFeed]) // eslint-disable-line react-hooks/exhaustive-deps
+-
+-  function scrollToIndex(index: number) {
+-    const next = Math.max(0, Math.min(feed.length - 1, index))
+-    if (next === feedIndex) return
+-    nextFocus.current = next
+-    setFeedIndex(activeSubject, next)
+-    lastIndexRef.current = next
+-    const dest = scrollerRef.current?.children[next] as HTMLElement | undefined
+-    if (dest) {
+-      dest.scrollTop = 0
+-      scrollerRef.current?.scrollTo({
+-        top: next * scrollerRef.current.clientHeight,
+-        behavior: settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+-      })
+-    }
+-  }
+-
+-  useEffect(() => {
+-    const el = scrollerRef.current
+-    if (!el || showPath) return
+-
+-    function clampToAnswerGate(nextIndex: number) {
+-      const item = feed[feedIndex]
+-      if (item?.kind === 'question' && !answers[item.questionId] && nextIndex > feedIndex) {
+-        return feedIndex
+-      }
+-      return nextIndex
+-    }
+-
+-    function onScroll() {
+-      const node = scrollerRef.current
+-      if (!node) return
+-      const height = node.clientHeight || 1
+-      if (nextFocus.current !== null) {
+-        if (Math.abs(node.scrollTop - nextFocus.current * height) < 1) nextFocus.current = null
+-        return
+-      }
+-      let index = Math.round(node.scrollTop / height)
+-      index = clampToAnswerGate(index)
+-      if (index !== Math.round(node.scrollTop / height)) {
+-        node.scrollTop = index * height
+-      }
+-
+-      if (index !== lastIndexRef.current) {
+-        lastIndexRef.current = index
+-        if (index !== feedIndex) setFeedIndex(activeSubject, index)
+-      }
+-    }
+-
+-    function onWheel(e: WheelEvent) {
+-      if (!questionLocked) return
+-      const item = el?.children[feedIndex]
+-      if (item && item.scrollTop + item.clientHeight < item.scrollHeight - 1) return
+-      if (e.deltaY > 0) e.preventDefault()
+-    }
+-
+-    const release = () => { nextFocus.current = null }
+-    el.addEventListener('pointerdown', release)
+-    el.addEventListener('wheel', release)
+-    el.addEventListener('scroll', onScroll, { passive: true })
+-    el.addEventListener('wheel', onWheel, { passive: false })
+-    return () => {
+-      el.removeEventListener('pointerdown', release)
+-      el.removeEventListener('wheel', release)
+-      el.removeEventListener('scroll', onScroll)
+-      el.removeEventListener('wheel', onWheel)
+-    }
+-  }, [
+-    activeSubject,
+-    answers,
+-    feed,
+-    feedIndex,
+-    questionLocked,
+-    setFeedIndex,
+-    showPath,
+-  ])
+-
+-  function handleSubmit(questionId: string, input: { selectedOptionIds?: string[]; numericAnswer?: number }) {
+-    submitAnswer({ questionId, ...input })
+-  }
+-
+-  function handleSkip(questionId: string) {
+-    skipQuestion(questionId)
+-  }
++  if (activeLessonId) return <Practice key={activeLessonId} id={activeLessonId} />
+ 
+   function switchSubjectByDelta(delta: number) {
+     if (activeLessonId) return
+@@ -206,23 +52,10 @@ export function BrainFeed() {
+     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+     if (e.key === 'ArrowRight') switchSubjectByDelta(1)
+     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
+-    if (showPath) return
+-    if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+-      if (questionLocked) return
+-      scrollToIndex(feedIndex + 1)
+-    }
+-    if (e.key === 'ArrowUp' || e.key === 'PageUp') scrollToIndex(feedIndex - 1)
+-  }
+-
+-  function skipCuriosity(breakId: string) {
+-    const idx = feed.findIndex(item => item.kind === 'curiosity' && item.breakId === breakId)
+-    if (idx < 0) return
+-    scrollToIndex(idx + 1)
+   }
+ 
+   return (
+     <section className="zc-brain-feed" onKeyDown={onKeyDown} tabIndex={-1} aria-label="Belajar">
+-      {showPath ? (
+         <div
+           className={`zc-path-swipe ${activeSubject === 'for-you' ? '' : 'has-course'} ${slide}`}
+           onPointerDown={activeSubject === 'for-you' ? undefined : onPointerDown}
+@@ -235,68 +68,6 @@ export function BrainFeed() {
+             ? <Home />
+             : <SubjectPath key={activeSubject} subject={activeSubject} />}
+         </div>
+-      ) : (
+-        <>
+-          {practiceTitle && (
+-            <div className="zc-lesson-banner">
+-              <button type="button" className="zc-btn zc-btn--ghost" onClick={() => navigate({ mode: undefined }, true)}>
+-                Kembali
+-              </button>
+-              <span title={practiceTitle}>
+-                {skill ? 'Latihan' : 'Ulasan'} · {practiceTitle}
+-              </span>
+-              <small aria-live="polite">Soal {feedIndex + 1} dari {questions.length}</small>
+-            </div>
+-          )}
+-          <div
+-            className={`zc-feed-scroller ${questionLocked ? 'is-answer-locked' : ''}`}
+-            ref={scrollerRef}
+-          >
+-            {feed.map((item, index) => (
+-              <div className="zc-feed-item" inert={index !== feedIndex} key={item.id}>
+-                {item.kind === 'question' && (() => {
+-                  const question = getQuestion(item.questionId)
+-                  if (!question) return null
+-                  return (
+-                    <QuestionCard
+-                      question={question}
+-                      onNext={() => scrollToIndex(index + 1)}
+-                      onFinish={activeLessonId && index === feed.length - 1
+-                        ? () => navigate({ mode: undefined, letter: undefined }, true)
+-                        : undefined}
+-                      answer={answers[question.id]}
+-                      combo={combo}
+-                      onSkip={() => handleSkip(question.id)}
+-                      onSubmit={input => handleSubmit(question.id, input)}
+-                    />
+-                  )
+-                })()}
+-                {item.kind === 'curiosity' && (() => {
+-                  const br = getCuriosityBreak(item.breakId)
+-                  if (!br) return null
+-                  const facts = br.factIds.map(getFact).filter(Boolean)
+-                  return (
+-                    <CuriosityCarousel
+-                      facts={facts as NonNullable<(typeof facts)[number]>[]}
+-                      savedFactIds={savedFactIds}
+-                      onToggleSave={toggleSaveFact}
+-                      onView={markFactViewed}
+-                      onSkip={() => skipCuriosity(br.id)}
+-                    />
+-                  )
+-                })()}
+-                {item.kind === 'world-milestone' && (
+-                  <section className="zc-world-milestone">
+-                    <p className="zc-kicker">World preview</p>
+-                    <h2>{item.title}</h2>
+-                    <p>{item.detail}</p>
+-                  </section>
+-                )}
+-              </div>
+-            ))}
+-          </div>
+-        </>
+-      )}
+     </section>
+   )
+ }
+diff --git a/src/components/zencore/CourseArt.tsx b/src/components/zencore/CourseArt.tsx
+index b0ef747..fd0e808 100644
+--- a/src/components/zencore/CourseArt.tsx
++++ b/src/components/zencore/CourseArt.tsx
+@@ -6,7 +6,7 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+   const id = useId()
+   const paper = `url(#${id}-paper)`
+   const foil = `url(#${id}-foil)`
+-  const seam = '#a51a38'
++  const seam = 'var(--art-ink)'
+   const art = {
+     matematis: (
+       <g transform="rotate(-13 78 55)">
+@@ -14,7 +14,7 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path fill={paper} fillRule="evenodd" d="M39 11v76h83L39 11Zm17 37v24h27Z" />
+         <path fill={foil} d="M39 11v76l17-15V48Z" />
+         <path d="M60 87v-7m9 7v-4m9 4v-7m9 7v-4m9 4v-7" stroke={seam} strokeWidth="2"/>
+-        <path d="M72 21h22M83 10v22" stroke="#ff7469" strokeWidth="5" />
++        <path d="M72 21h22M83 10v22" stroke="#ffbb38" strokeWidth="5" />
+       </g>
+     ),
+     'verbal-logika': (
+@@ -22,20 +22,20 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path d="M66 37h58v40h-10v14L94 77H66Z" fill={foil}/>
+         <path d="M66 37h45L66 73Z" fill={seam}/>
+         <path d="M34 17h71v44H66L45 76V61H34Z" fill={paper}/>
+-        <path d="M45 61h21L45 76Z" fill="#ff9c8e"/>
++        <path d="M45 61h21L45 76Z" fill="var(--art-light)"/>
+         <path d="M49 33h40M49 44h26" stroke={seam} strokeWidth="4" strokeLinecap="round"/>
+       </g>
+     ),
+     'penalaran-realita': (
+       <g transform="translate(80 52)">
+         <circle r="39" stroke={paper} strokeWidth="5" />
+-        <circle r="32" stroke="#ffb4a4" strokeWidth="3" strokeDasharray="1.5 6.88"/>
++        <circle r="32" stroke="var(--art-tone)" strokeWidth="3" strokeDasharray="1.5 6.88"/>
+         <path d="M-46 0H46M0-46V46" stroke="#f7e4dc" opacity=".45" />
+         <g transform="rotate(34)">
+           <path d="M0-47 13 0 0 47-13 0Z" fill={paper} />
+           <path d="M0-47 13 0h-26Z" fill={foil} />
+           <path d="M0-47 13 0H0Z" fill={seam}/>
+-          <path d="M0 47-13 0H0Z" fill="#ffb6a4"/>
++          <path d="M0 47-13 0H0Z" fill="var(--art-light)"/>
+         </g>
+         <circle r="5" fill="#0e223e" stroke="white" strokeWidth="2"/>
+       </g>
+@@ -43,8 +43,8 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+     'pengetahuan-umum': (
+       <g transform="translate(78 52) rotate(-21)">
+         <circle r="37" fill={paper}/>
+-        <path d="M-34-13Q-5-2 34-13M-34 13Q-5 24 34 13M0-37V37" stroke="#d9827f" fill="none" strokeWidth="1.6"/>
+-        <ellipse rx="19" ry="37" stroke="#d9827f" strokeWidth="1.6" fill="none"/>
++        <path d="M-34-13Q-5-2 34-13M-34 13Q-5 24 34 13M0-37V37" stroke="var(--art-tone)" fill="none" strokeWidth="1.6"/>
++        <ellipse rx="19" ry="37" stroke="var(--art-tone)" strokeWidth="1.6" fill="none"/>
+         <path d="M-38-6C-82 5-30 9 0 9S82 5 38-6C72-4 70 16 0 16S-72-4-38-6Z" fill={foil}/>
+         <circle cx="49" cy="8" r="5" fill="#ff9072"/>
+       </g>
+@@ -54,25 +54,22 @@ export function CourseArt({ subject }: { subject: CourseSubject }) {
+         <path d="M32 27 78 38 125 27V81L78 92 32 80Z" fill={foil}/>
+         <path d="M78 38v54L32 80V27Z" fill={seam}/>
+         <path d="M38 18Q65 18 78 33Q95 18 119 18V72Q96 72 78 85Q61 72 38 72Z" fill={paper}/>
+-        <path d="M78 33Q94 18 119 18L78 85Z" fill="#ffbaaa"/>
++        <path d="M78 33Q94 18 119 18L78 85Z" fill="var(--art-light)"/>
+         <path d="M49 60 57 36 66 64M52 53l11 2" stroke={seam} strokeWidth="4" fill="none" strokeLinejoin="round"/>
+         <path d="M94 24 104 20V53L99 49 94 57Z" fill={foil}/>
+       </g>
+     ),
+   }
+   return (
+-    <svg className="zc-course-art" viewBox="0 0 144 104" fill="none" aria-hidden="true">
++    <svg className="zc-course-art" viewBox="23 -3 110 110" fill="none" aria-hidden="true">
+       <defs>
+         <linearGradient id={id + '-paper'} x2=".7" y2="1">
+-          <stop stopColor="#fff"/><stop offset=".6" stopColor="#fff4ec"/><stop offset="1" stopColor="#ffa799"/>
++          <stop stopColor="#fff"/><stop offset=".6" stopColor="#fff4ec"/><stop offset="1" stopColor="var(--art-light)"/>
+         </linearGradient>
+         <linearGradient id={id + '-foil'} x2="1" y2="1">
+-          <stop stopColor="#ff9a76"/><stop offset=".6" stopColor="#ff4652"/><stop offset="1" stopColor="#be1233"/>
++          <stop stopColor="var(--art-light)"/><stop offset=".6" stopColor="var(--art-tone)"/><stop offset="1" stopColor="var(--art-ink)"/>
+         </linearGradient>
+       </defs>
+-      <path d="M-5 89C39 90 53 1 154 11" stroke="#ffdbcf" strokeDasharray="3 4" opacity=".6"/>
+-      <path d="M20 106Q101 95 147 48M55 106Q106 97 147 57" stroke="#ff7c76" opacity=".5"/>
+-      <path d="M73 108Q118 97 147 64V108Z" fill={foil}/>
+       {art[subject]}
+     </svg>
+   )
+diff --git a/src/components/zencore/Home.tsx b/src/components/zencore/Home.tsx
+index 7ab64b0..2c5594b 100644
+--- a/src/components/zencore/Home.tsx
++++ b/src/components/zencore/Home.tsx
+@@ -1,10 +1,11 @@
++import { CourseArt } from './CourseArt'
+ import { ProgressBar } from "./ProgressBar"
+ import { useState } from 'react'
+ import { navigate, openSubject } from '../../navigation'
+ import { funFacts } from '../../data/zencore/facts'
+ import { getLesson, lessonProgress, pathSubjects, skillProgress } from '../../data/zencore/lessons'
+ import { subcoursesFor, type CourseSubject } from '../../data/zencore/subcourses'
+-import { useZenCore } from '../../store/zencoreStore'
++import { courseProgress, useZenCore } from '../../store/zencoreStore'
+ import { Bookmark } from './StudyArt'
+ 
+ export const subjectNames: Record<CourseSubject, string> = {
+@@ -24,12 +25,12 @@ const demoGrade: Record<CourseSubject, number> = {
+ export function GradeStatus({ subject, id }: { subject: CourseSubject; id?: string }) {
+   return <span className="zm-grade" id={id}>
+     <img src="/grades/sd.jpg" width="30" height="30" alt="" />
+-    <span><small>SETARA KELAS · DEMO</small><strong>{demoGrade[subject]} SD</strong></span>
++    <span><small>SETARA KELAS</small><strong>{demoGrade[subject]} SD</strong></span>
+   </span>
+ }
+ 
+ function Levels({ subject }: { subject: CourseSubject }) {
+-  const answers = useZenCore(s => s.skillAnswers)
++  const answers = useZenCore(courseProgress)
+   return (
+     <div className="zm-subcourses" onPointerDown={event => event.stopPropagation()}>
+       {subcoursesFor(subject).flatMap(course => course.levels.map((level, index) => {
+@@ -56,7 +57,7 @@ function Levels({ subject }: { subject: CourseSubject }) {
+ 
+ export function Home() {
+   const [expandedSubject, setExpandedSubject] = useState<CourseSubject | null>(null)
+-  const answers = useZenCore(s => s.skillAnswers)
++  const answers = useZenCore(courseProgress)
+   const today = new Date()
+   const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000
+   const fact = funFacts[day % funFacts.length]
+@@ -82,10 +83,8 @@ export function Home() {
+               <button type="button" className="zm-subject-head"
+                 aria-label={`Selengkapnya: ${subjectNames[id]}`} aria-describedby={`zm-grade-${id}`}
+                 onClick={() => openSubject(id)}>
+-                <span className="zm-ring" aria-hidden="true" style={{ '--pct': pct + '%' } as React.CSSProperties}>
+-                  <span>{pct}%</span>
+-                </span>
+-                <span className="zm-subject-text"><strong>{subjectNames[id]}</strong><small>Selengkapnya</small><ProgressBar label={subjectNames[id]} done={done} total={total} /></span>
++                <CourseArt subject={id} />
++                <span className="zm-subject-text"><strong>{subjectNames[id]}</strong><small>{pct === 100 ? '✓ ' : ''}{pct}% selesai</small><ProgressBar label={subjectNames[id]} done={done} total={total} /></span>
+                 <span className="zm-subject-side"><GradeStatus subject={id} id={`zm-grade-${id}`} /><span className="zm-caret" aria-hidden="true">›</span></span>
+               </button>
+               <button type="button" className="zm-subcourse-detail" aria-expanded={open}
+diff --git a/src/components/zencore/PreviewStyle.tsx b/src/components/zencore/PreviewStyle.tsx
+index 9c4a401..07c3f70 100644
+--- a/src/components/zencore/PreviewStyle.tsx
++++ b/src/components/zencore/PreviewStyle.tsx
+@@ -1,3 +1,4 @@
++import { useZenCore } from '../../store/zencoreStore'
+ import { useState } from 'react'
+ import { subjectNames } from './Home'
+ import type { CourseSubject } from '../../data/zencore/subcourses'
+@@ -25,6 +26,7 @@ function palette(id:CourseSubject,color:string) {
+   .zc-app[data-subject="${id}"] .zc-lesson-banner {color:${accent}}`
+ }
+ export function PreviewStyle({open}:{open:boolean}) {
++  const previewProgress = useZenCore(s => s.previewProgress)
+   const [course,setCourse] = useState(courses[0])
+   const [style,setStyle] = useState(()=>styles.find(x=>x===read('style')) || styles[0])
+   const [colors,setColors] = useState(()=>Object.fromEntries(courses.map(id=>[id,read(id)])))
+@@ -39,6 +41,13 @@ export function PreviewStyle({open}:{open:boolean}) {
+       <label>Gaya visual<select value={style} onChange={e=>{setStyle(e.target.value);save('style',e.target.value)}}>
+         {styles.map(s=><option key={s}>{s}</option>)}
+       </select></label>
++      <label>Progres demo<select value={previewProgress ? 'on' : 'off'} onChange={e => {
++        save('progress', e.target.value)
++        useZenCore.setState({ previewProgress: e.target.value === 'on' })
++      }}>
++        <option value="on">Aktif</option>
++        <option value="off">Progres asli</option>
++      </select></label>
+       <label>Mapel<select value={course} onChange={e=>setCourse(e.target.value as CourseSubject)}>
+         {courses.map(id=><option key={id} value={id}>{subjectNames[id]}</option>)}
+       </select></label>
+diff --git a/src/components/zencore/ProgressBar.tsx b/src/components/zencore/ProgressBar.tsx
+index 1f91cce..06690c0 100644
+--- a/src/components/zencore/ProgressBar.tsx
++++ b/src/components/zencore/ProgressBar.tsx
+@@ -2,6 +2,7 @@ type ProgressProps = {
+   label: string
+   done: number
+   total: number
++  valueText?: string
+ }
+ 
+ // Each segment represents a tenth of the whole, independent of question count.
+@@ -10,12 +11,12 @@ const colors = [
+   '#edb522', '#8acd26', '#2cc65c', '#30a653', '#218345',
+ ]
+ 
+-export function ProgressBar({ label, done, total }: ProgressProps) {
++export function ProgressBar({ label, done, total, valueText }: ProgressProps) {
+   if (!total) return null
+   const filled = done / total * colors.length
+   return (
+     <span className="zc-progress" role="progressbar" aria-label={label}
+-      aria-valuemin={0} aria-valuenow={done} aria-valuemax={total} aria-valuetext={`${done} dari ${total} soal dijawab`}>
++      aria-valuemin={0} aria-valuenow={done} aria-valuemax={total} aria-valuetext={valueText ?? `${done} dari ${total} soal dijawab`}>
+       {colors.map((color, index) => {
+         const fraction = Math.min(1, Math.max(0, filled - index))
+         return (
+diff --git a/src/components/zencore/QuestionCard.tsx b/src/components/zencore/QuestionCard.tsx
+index fdd97cc..895d33c 100644
+--- a/src/components/zencore/QuestionCard.tsx
++++ b/src/components/zencore/QuestionCard.tsx
+@@ -158,7 +158,7 @@ export function QuestionCard({
+             />
+           )}
+           <button type="button" className="zc-btn zc-btn--primary" onClick={onFinish ?? onNext}>
+-            {onFinish ? 'Kembali ke materi' : 'Soal berikutnya'}
++            {onFinish ? 'Lihat hasil' : 'Soal berikutnya'}
+           </button>
+         </div>
+       )}
+diff --git a/src/components/zencore/SubjectPath.tsx b/src/components/zencore/SubjectPath.tsx
+index 99bd8fc..8ea34be 100644
+--- a/src/components/zencore/SubjectPath.tsx
++++ b/src/components/zencore/SubjectPath.tsx
+@@ -1,9 +1,10 @@
++import { CourseArt } from './CourseArt'
+ import { navigate, openSubject, useRoute } from '../../navigation'
+ import { subcoursesFor } from '../../data/zencore/subcourses'
+ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+ import { getLesson, lessonProgress, skillProgress, unlockedSkillIds, unlockPercent, type SkillNode } from '../../data/zencore/lessons'
+ import type { SubjectId } from '../../data/zencore/types'
+-import { useZenCore } from '../../store/zencoreStore'
++import { courseProgress, useZenCore } from '../../store/zencoreStore'
+ 
+ import { GradeStatus, subjectNames } from './Home'
+ import { ProgressBar } from './ProgressBar'
+@@ -62,7 +63,7 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+     navigate({ unit: getLesson(id)?.index, letter: undefined, mode: 'review' })
+   }
+ 
+-  const answers = useZenCore(s => s.skillAnswers)
++  const answers = useZenCore(courseProgress)
+   const skills = lessons.flatMap(unit => unit.skills)
+   const available = unlockedSkillIds(subject, answers)
+   const current = skills.find(skill => available.has(skill.id) && skillProgress(skill, answers).pct < 100)
+@@ -78,10 +79,8 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+   }, [expanded])
+ 
+   const totals = lessons.map(unit => lessonProgress(unit, answers))
+-  const completed = totals.filter(unit => unit.pct === 100).length
+   const done = totals.reduce((n, unit) => n + unit.done, 0)
+   const total = totals.reduce((n, unit) => n + unit.total, 0)
+-  const pct = total ? Math.floor(100 * done / total) : 0
+   const locked = !available.has(selectedSkill.id)
+ 
+   return (
+@@ -90,16 +89,15 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+         <button type="button" className="zm-back" onClick={() => openSubject('for-you')}>Beranda</button>
+         <header className="zm-course-hero">
+           <div className="zm-course-row">
+-            <span className="zm-ring" aria-hidden="true" style={{ '--pct': pct + '%' } as React.CSSProperties}><span>{pct}%</span></span>
+-            <div><p>SUBCOURSE {course.id}</p><h1>{subjectNames[subject]}</h1></div>
++            <CourseArt subject={subject} />
++            <div><p>{course.id}</p><h1>{subjectNames[subject]}</h1></div>
+             <GradeStatus subject={subject} />
+           </div>
+-          <div className="zm-course-meta"><span>{completed} dari {lessons.length} lesson selesai</span><b>{done}/{total} soal</b></div>
+           <ProgressBar label="Progres subcourse" done={done} total={total} />
+         </header>
+         <nav className="zm-course-tabs" aria-label="Pilih subcourse">
+           {courses.map(item => <button type="button" key={item.id} aria-current={item.id === course.id ? 'page' : undefined}
+-            onClick={() => { setSwitchOpen(false); openSubject(subject, item.id) }}>Subcourse {item.id}</button>)}
++            onClick={() => { setSwitchOpen(false); openSubject(subject, item.id) }}>{item.id}</button>)}
+         </nav>
+         <div className="zm-tree-title"><h2>Lesson &amp; Pohon Skill</h2><small>{unlockPercent}% untuk lanjut</small></div>
+         {lessons.map((lesson, position) => {
+@@ -107,7 +105,7 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+           const unit = totals[position]
+           const accessible = available.has(lesson.skills[0].id)
+           return (
+-            <section key={lesson.id} ref={open ? expandedUnit : null} className={`zc-course-unit ${accessible ? 'available' : ''} ${open ? 'expanded' : ''} ${unit.pct >= unlockPercent ? 'mastered' : ''}`}>
++            <section key={lesson.id} ref={open ? expandedUnit : null} className={`zc-course-unit ${accessible ? 'available' : ''} ${open ? 'expanded' : ''} ${unit.pct === 100 ? 'mastered' : ''}`}>
+               <div className="zc-unit-heading">
+                 <button type="button" className="zc-unit-toggle" aria-expanded={open}
+                   onClick={() => navigate({ unit: open ? undefined : lesson.index, letter: undefined })}>
+@@ -116,7 +114,7 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+                     <strong>{lesson.title}</strong>
+                     <span className="zc-unit-meter">
+                       <ProgressBar label={lesson.title} done={unit.done} total={unit.total} />
+-                      <small>{unit.pct}%</small>
++                      <small>{unit.pct === 100 ? '✓ ' : ''}{unit.pct}%</small>
+                     </span>
+                   </span>
+                   <Chevron />
+@@ -165,6 +163,7 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+       </div>
+       <aside className="zc-practice-sheet" aria-label="Latihan topik">
+         <div className="zc-practice-sheet__actions">
++          <small className="zm-switch-label">Subcourse</small>
+           <div className="zm-bottom-switch" onBlur={event => {
+             if (!event.currentTarget.contains(event.relatedTarget)) setSwitchOpen(false)
+           }} onKeyDown={event => {
+@@ -178,7 +177,11 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+               aria-label={`Ganti subcourse, saat ini ${course.id}`}
+               aria-expanded={switchOpen} aria-controls={switchId}
+               onClick={() => setSwitchOpen(value => !value)}>
+-              <span>Ganti subcourse</span><b>{course.id}</b>
++              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
++                <path d="M2 9 12 4l10 5-10 5zM6 11v6q6 4 12 0v-6M22 9v7"/>
++              </svg>
++              <b>{course.id}</b>
++              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4"/></svg>
+             </button>
+             <div className="zm-bottom-switch__options" id={switchId} hidden={!switchOpen}
+               role="group" aria-label="Pilih subcourse">
+@@ -188,20 +191,20 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+                   setSwitchOpen(false)
+                   switchTrigger.current?.focus({ preventScroll: true })
+                   if (item.id !== course.id) openSubject(subject, item.id)
+-                }}>Subcourse {item.id}</button>)}
++                }}>{item.id}</button>)}
+             </div>
+           </div>
++          <small className="zm-material">Lesson {unitIndex} – Materi {getLesson(selectedSkill.lessonId)!.skills.indexOf(selectedSkill) + 1}/{getLesson(selectedSkill.lessonId)!.skills.length}</small>
+           <button
+             type="button"
+             className="zc-btn zc-practice-cta"
+             disabled={locked}
+             onClick={() => setMedia({ skill: selectedSkill, kind: 'notes', reading: true })}
+           >
+-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+-              <path d="M7 4h8M7 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+-              <path d="M1.5 2.8 3 2v4M1.5 10.6C2 9 5 9.5 4 11.3L1.5 14H4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
++            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
++              <path d="m8 4 1.6 6.4L16 12l-6.4 1.6L8 20l-1.6-6.4L0 12l6.4-1.6zM16 0v8m-4-4h8" />
+             </svg>
+-            Lanjut Runut
++            CONTINUE
+           </button>
+           <button
+             type="button"
+@@ -209,10 +212,10 @@ export function SubjectPath({ subject }: { subject: Exclude<SubjectId, 'for-you'
+             disabled={locked}
+             onClick={() => practice('fast')}
+           >
+-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+-              <path d="m3 3 5 5-5 5m6-10 5 5-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
++            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
++              <path d="M11 1h6l-5 7h5L6 20l2-9H3z" />
+             </svg>
+-            Fast Track
++            FAST TRACK
+           </button>
+         </div>
+       </aside>
+diff --git a/src/components/zencore/UserProfile.tsx b/src/components/zencore/UserProfile.tsx
+index 1ad83f3..7ef19bf 100644
+--- a/src/components/zencore/UserProfile.tsx
++++ b/src/components/zencore/UserProfile.tsx
+@@ -1,3 +1,4 @@
++import { ProgressBar } from './ProgressBar'
+ // changed by Cursor: ZenCore profile with stats, saved facts, appearance settings
+ import { mockZenCoreAdapter } from '../../data/zencore/adapter'
+ import { artifacts } from '../../data/zencore/feed'
+@@ -57,7 +58,7 @@ export function UserProfile({
+                   return (
+                     <li key={tab.id}>
+                       <span>{tab.label}</span>
+-                      <div className="zc-mastery-bar"><i style={{ width: `${mastery}%` }} /></div>
++                      <ProgressBar label={tab.label} done={mastery} total={100} valueText={answered ? `${mastery}%` : "Belum dijawab"} />
+                       <strong>{answered ? `${mastery}%` : '—'}</strong>
+                     </li>
+                   )
+diff --git a/src/data/zencore/lessons.ts b/src/data/zencore/lessons.ts
+index 56e84bf..017ec59 100644
+--- a/src/data/zencore/lessons.ts
++++ b/src/data/zencore/lessons.ts
+@@ -100,11 +100,7 @@ function buildUnits(subject: Exclude<SubjectId, 'for-you'>): LessonUnit[] {
+         subject,
+         letter: String.fromCharCode(97 + si),
+         title: skillTitle,
+-        questionIds: [
+-          pool[start],
+-          pool[(start + 1) % pool.length],
+-          pool[(start + 2) % pool.length],
+-        ],
++        questionIds: Array.from({ length: 6 }, (_, i) => pool[(start + i) % pool.length]),
+       }
+     })
+     return {
+diff --git a/src/navigation.ts b/src/navigation.ts
+index 374b20e..cdd2e9c 100644
+--- a/src/navigation.ts
++++ b/src/navigation.ts
+@@ -5,7 +5,7 @@ import { subcoursesFor } from './data/zencore/subcourses'
+ import { unlockedSkillIds } from './data/zencore/lessons'
+ import type { SubjectId } from './data/zencore/types'
+ import { WORLD_ENABLED } from './features'
+-import { useZenCore } from './store/zencoreStore'
++import { courseProgress, useZenCore } from './store/zencoreStore'
+ 
+ type Route = {
+   tab: AppTab
+@@ -40,7 +40,7 @@ function resolve(hash: string): Route {
+   const lesson = course.lessons.find(l => l.index === Number(number))
+   if (!lesson) return route
+   route.unit = lesson.index
+-  const available = unlockedSkillIds(subject, state.skillAnswers)
++  const available = unlockedSkillIds(subject, courseProgress(state))
+   if (action === 'review' && available.has(lesson.skills[0].id)) route.mode = 'review'
+   const skill = lesson.skills.find(s => s.letter === action)
+   if (skill && available.has(skill.id)) {
+diff --git a/src/store/zencoreStore.ts b/src/store/zencoreStore.ts
+index eb7b7ad..bd7d190 100644
+--- a/src/store/zencoreStore.ts
++++ b/src/store/zencoreStore.ts
+@@ -35,10 +35,40 @@ type Persisted = {
+   answersSinceSessionResult: number
+ }
+ 
++// Preview completion is derived separately from stored answers and XP.
++const sampleCounts = { matematis: 108, 'verbal-logika': 43, 'penalaran-realita': 28, 'pengetahuan-umum': 13, english: 4 }
++const samples: Record<string, { correct: boolean; skipped?: boolean }> = {}
++for (const subject of pathSubjects) {
++  let remaining = sampleCounts[subject]
++  for (const skill of allSkills(subject)) {
++    for (const id of skill.questionIds) {
++      if (remaining-- > 0) samples[skillAnswerKey(skill.id, id)] = { correct: false }
++    }
++  }
++}
++const previews = new WeakMap<Persisted['skillAnswers'], typeof samples>()
++export function courseProgress(state: ZenCoreStore) {
++  const real = state.skillAnswers
++  if (!state.previewProgress) return real
++  let preview = previews.get(real)
++  if (!preview) {
++    preview = { ...samples, ...real }
++    previews.set(real, preview)
++  }
++  return preview
++}
++
++function previewEnabled() {
++  try { return localStorage.getItem('zenmax-preview:progress') !== 'off' } catch { return true }
++}
++
+ type ZenCoreStore = Persisted & {
++  previewProgress: boolean
+   selectedSkills: Partial<Record<SubjectId, string>>
+   selectSkill: (subject: SubjectId, id: string) => void
+   feeds: Partial<Record<SubjectId, FeedItem[]>>
++  attempt: Record<string, AnswerRecord>
++  finishPractice: () => void
+   lessonFeed: FeedItem[] | null
+   notice: ArtifactNotice | null
+   showSessionResult: boolean
+@@ -183,7 +213,7 @@ function loadPersisted(): Persisted {
+     return {
+       ...emptyPersisted(),
+       ...parsed,
+-      skillAnswers: dropLockedProgress(parsed.skillAnswers ?? migrateSkillAnswers(parsed.answers ?? {})),
++      skillAnswers: parsed.skillAnswers ?? dropLockedProgress(migrateSkillAnswers(parsed.answers ?? {})),
+       stats: { ...defaultStats(), ...parsed.stats },
+       settings: { ...defaultSettings(), ...parsed.settings },
+       session: { ...freshSession(), ...parsed.session, endedAt: parsed.session?.endedAt ?? null },
+@@ -209,9 +239,11 @@ function nextDiscovery(unlocked: string[]) {
+ 
+ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+   ...loadPersisted(),
++  previewProgress: previewEnabled(),
+   selectedSkills: {},
+   selectSkill: (subject, id) => set(s => ({ selectedSkills: { ...s.selectedSkills, [subject]: id } })),
+   feeds: {},
++  attempt: {},
+   lessonFeed: null,
+   notice: null,
+   showSessionResult: false,
+@@ -288,12 +320,12 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+   startLessonReview(lessonId) {
+     const lesson = getLesson(lessonId)
+     if (!lesson) return
+-    const unlocked = unlockedSkillIds(lesson.subject, get().skillAnswers)
++    const unlocked = unlockedSkillIds(lesson.subject, courseProgress(get()))
+     const available = lesson.skills.filter(skill => unlocked.has(skill.id))
+     if (!available.length) return
+     // A unit review shows a repeated question once, credited to its first unfinished skill.
+     const ids = new Set(available.flatMap(skill => skill.questionIds))
+-    const feed = buildLessonReviewFeed([...ids]).map(item => {
++    const feed = buildLessonReviewFeed([...ids].slice(0, 6)).map(item => {
+       if (item.kind !== 'question') return item
+       const candidates = available.filter(skill => skill.questionIds.includes(item.questionId))
+       const pending = candidates.find(skill => {
+@@ -305,6 +337,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+     set(s => ({
+       activeLessonId: lessonId,
+       activeSubject: lesson.subject,
++      attempt: {},
+       lessonFeed: feed,
+       feedIndex: { ...s.feedIndex, [lesson.subject]: 0 },
+     }))
+@@ -315,19 +348,16 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+     const skill = getSkill(skillId)
+     if (!skill) return
+     const ids = skill.questionIds
+-    const records = get().skillAnswers
++    const records = courseProgress(get())
+     if (!unlockedSkillIds(skill.subject, records).has(skillId)) return
+-    const answers = Object.fromEntries(ids.map(id => [id, records[skillAnswerKey(skillId, id)]]))
+-    const nextIndex = ids.findIndex(id => !answers[id] || answers[id].skipped)
+-    const quick = [...ids].reverse().find(id => !answers[id] || answers[id].skipped)
+-      ?? ids.find(id => !answers[id].correct)
+-      ?? ids[ids.length - 1]
+-    const feed = buildLessonReviewFeed(mode === 'fast' ? [quick] : ids).map(item => ({ ...item, skillId }))
++    const feed = buildLessonReviewFeed(mode === 'fast' ? [...ids].reverse() : ids)
++      .map(item => ({ ...item, skillId }))
+     set(s => ({
+       activeLessonId: skillId,
+       activeSubject: skill.subject,
++      attempt: {},
+       lessonFeed: feed,
+-      feedIndex: { ...s.feedIndex, [skill.subject]: mode === 'fast' ? 0 : Math.max(0, nextIndex) },
++      feedIndex: { ...s.feedIndex, [skill.subject]: 0 },
+     }))
+     get().persist()
+   },
+@@ -344,7 +374,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+   submitAnswer({ questionId, selectedOptionIds, numericAnswer }) {
+     const key = practiceKey(get(), questionId)
+     const previous = get().answers[questionId]
+-    const existing = key ? get().skillAnswers[key] : previous
++    const existing = key ? get().attempt[questionId] : previous
+     const scored = mockZenCoreAdapter.scoreAnswer({ questionId, selectedOptionIds, numericAnswer })
+     const alreadyRewarded = Boolean(previous?.rewarded)
+ 
+@@ -419,12 +449,13 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+ 
+       return {
+         answers: alreadyRewarded ? s.answers : { ...s.answers, [questionId]: record },
++        attempt: key ? { ...s.attempt, [questionId]: record } : s.attempt,
+         skillAnswers: key ? { ...s.skillAnswers, [key]: record } : s.skillAnswers,
+         stats,
+         pendingRewards: [...pending],
+         session,
+         answersSinceNotify: s.answersSinceNotify + 1,
+-        answersSinceSessionResult: s.answersSinceSessionResult + 1,
++        answersSinceSessionResult: key ? 0 : s.answersSinceSessionResult + 1,
+       }
+     })
+ 
+@@ -438,7 +469,7 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+     }
+ 
+     const resultEvery = Math.max(1, get().settings.sessionResultEvery)
+-    if (get().answersSinceSessionResult >= resultEvery) {
++    if (!key && get().answersSinceSessionResult >= resultEvery) {
+       const state = get()
+       const recentIds = state.session.questionIds.slice(-resultEvery)
+       const checkpointXp = recentIds.reduce((sum, id) => {
+@@ -472,12 +503,13 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+   skipQuestion(questionId) {
+     const key = practiceKey(get(), questionId)
+     const previous = get().answers[questionId]
+-    const existing = key ? get().skillAnswers[key] : previous
++    const existing = key ? get().attempt[questionId] : previous
+     if (existing && !existing.skipped) return
+     const record: AnswerRecord = { questionId, correct: false, answeredAt: Date.now(), rewarded: false, skipped: true }
+     set(s => ({
+       answers: previous ? s.answers : { ...s.answers, [questionId]: record },
+-      skillAnswers: key ? { ...s.skillAnswers, [key]: record } : s.skillAnswers,
++      attempt: key ? { ...s.attempt, [questionId]: record } : s.attempt,
++      skillAnswers: key && !s.skillAnswers[key] ? { ...s.skillAnswers, [key]: record } : s.skillAnswers,
+       stats: { ...s.stats, skipped: s.stats.skipped + 1, streak: 0 },
+     }))
+     get().persist()
+@@ -566,23 +598,22 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
+     get().persist()
+   },
+ 
++  finishPractice() {
++    const state = get()
++    if (!state.lessonFeed || state.lessonFeed.some(item => item.kind !== 'question' || !state.attempt[item.questionId])) return
++    set({ ...collectRewards(state), answersSinceSessionResult: 0 })
++    get().persist()
++  },
++
+   closeSessionResult(continueScrolling = true) {
+     const state = get()
+     if (!state.showSessionResult) return
+-    const rewards = state.pendingRewards.filter(id =>
+-      !state.unlockedArtifactIds.includes(id) && !state.unlockedDiscoveryIds.includes(id))
+-    const catalog = rewards.filter(id => artifacts.some(a => a.id === id))
+     set({
++      ...collectRewards(state),
+       showSessionResult: false,
+       checkpoint: null,
+-      pendingRewards: [],
+-      rewardQueue: rewards.filter(isVisibleReward),
+-      unlockedArtifactIds: [...state.unlockedArtifactIds, ...catalog],
+-      unlockedDiscoveryIds: [...state.unlockedDiscoveryIds, ...rewards],
+-      session: {
+-        ...state.session,
+-        unlockedDiscoveryIds: [...new Set([...state.session.unlockedDiscoveryIds, ...rewards])],
+-      },
++      rewardQueue: state.pendingRewards.filter(id => isVisibleReward(id) &&
++        !state.unlockedArtifactIds.includes(id) && !state.unlockedDiscoveryIds.includes(id)),
+     })
+     if (get().rewardQueue.length) vibrate(state.settings.haptics, [12, 40, 12])
+     if (!continueScrolling) {
+@@ -709,3 +740,20 @@ export function sessionAccuracy(session: SessionSnapshot) {
+ }
+ 
+ export type { ThemeId }
++
++function collectRewards(state: ZenCoreStore) {
++  const rewards = state.pendingRewards.filter(id =>
++    !state.unlockedArtifactIds.includes(id) && !state.unlockedDiscoveryIds.includes(id))
++  const catalog = rewards.filter(id => artifacts.some(a => a.id === id))
++  return {
++
++    pendingRewards: [],
++
++    unlockedArtifactIds: [...state.unlockedArtifactIds, ...catalog],
++    unlockedDiscoveryIds: [...state.unlockedDiscoveryIds, ...rewards],
++    session: {
++      ...state.session,
++      unlockedDiscoveryIds: [...new Set([...state.session.unlockedDiscoveryIds, ...rewards])],
++    },
++  }
++}
+diff --git a/src/style.css b/src/style.css
+index 312f3c9..aa1424e 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -224,8 +224,8 @@ canvas { touch-action: none; display: block; }
+ .zc-subject-tabs button.is-active { color: var(--zc-primary); box-shadow: inset 0 -3px currentColor; font-weight: 600; }
+ .zc-feed-topbar + .zc-path-swipe { padding-top: var(--gap); }
+ .zc-path-swipe, .zc-course-list { touch-action: pan-y pinch-zoom; }
+-.zc-progress { display: flex; gap: 3px; height: 7px; --track: var(--edge); }
+-.zc-progress > span { flex: 1; border-radius: 4px; background: var(--track); }
++.zc-progress { display: flex; min-width: 0; gap: 3px; transform: skewX(-10deg); height: 7px; --track: var(--edge); }
++.zc-progress > span { flex: 1; min-width: 0; overflow: hidden; border-radius: 99px; background: var(--track); }
+ .zc-progress i {
+   display: block;
+   height: 100%;
+@@ -386,9 +386,8 @@ canvas { touch-action: none; display: block; }
+ .zc-panel .zc-muted { margin-top: 5px; }
+ .zc-mastery-list { margin-top: 18px; }
+ .zc-mastery-list li { display: grid; grid-template-columns: 1fr 20% 40px; gap: 6px; align-items: center; font-size: 13px; padding: 9px 0; }
++.zc-mastery-list .zc-progress { height: 6px; gap: 2px; }
+ .zc-mastery-list strong { text-align: right; }
+-.zc-mastery-bar { height: 6px; border-radius: 4px; background: var(--zc-elevated); }
+-.zc-mastery-bar i { display: block; height: 100%; background: var(--zc-primary); border-radius: inherit; }
+ .zc-toggle, .zc-slider-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+ .zc-panel h2 + .zc-toggle { margin-top: 10px; }
+ .zc-toggle input { order: 1; width: 18px; height: 18px; margin: 0; }
+@@ -524,8 +523,6 @@ input, select { font-size: 16px; }
+ .zm-subject { padding: 7px; background: var(--pane); border: var(--rule); box-shadow: 0 2px 6px #1427480b; border-radius: 19px; }
+ .zm-subject-head, .zm-course-hero { background: linear-gradient(120deg, var(--zm-subject), var(--zm-subject-end)); color: white; border-radius: 13px; }
+ .zm-subject-head { min-height: 91px; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px; width: 100%; text-align: left; }
+-.zm-ring { --ring-bg: #ffffff4d; flex: none; width: 48px; height: 48px; padding: 4px; background: conic-gradient(#fff var(--pct,0%),var(--ring-bg) 0); border-radius: 50%; display: grid; place-items: stretch; }
+-.zm-ring > span { background: var(--zm-subject); border-radius: 50%; display: grid; place-items: center; font-size: .84rem; font-weight: 800; }
+ .zm-subject-text strong { display: block; font-size: 1rem; }
+ .zm-subject-text small { display: block; margin-top: 4px; color: #fffffff0; font-size: .82rem; }
+ .zm-subject-side { display: grid; justify-items: end; align-self: stretch; align-content: space-between; gap: 2px; }
+@@ -539,16 +536,12 @@ input, select { font-size: 16px; }
+ .zm-subcourses button:hover { background: color-mix(in srgb,var(--zm-subject) 14%,var(--pane)); }
+ .zm-subcourses button > strong { font-size: .88rem; }
+ .zm-subcourses button > span:not(.zc-progress) { display: flex; justify-content: space-between; gap: 5px; font-size: .81rem; color: var(--mute); }
+-.zm-meter { display: block; height: 6px; width: 100%; overflow: hidden; border-radius: 99px; background: var(--zm-track, var(--edge)); }
+-.zm-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--zm-fill, #168464); }
+-.zm-subcourses .zm-meter { --zm-fill: var(--zm-subject); }
+ .zm-extras { margin-top: 20px; }
+ .zm-back { min-height: 38px; padding: 4px 11px; border: var(--rule); border-radius: 10px; background: var(--pane); font-weight: 650; font-size: .88rem; margin-bottom: 9px; }
+ .zm-course-hero { padding: 13px 12px; margin-bottom: 11px; --zm-track: #ffffff38; --zm-fill: #9fffd8; }
+ .zm-course-row { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; align-items: start; }
+ .zm-course-row h1 { margin-top: 2px; font-size: clamp(17px,5vw,23px); overflow-wrap: anywhere; }
+ .zm-course-row p { font-size: .75rem; font-weight: 750; letter-spacing: .045em; }
+-.zm-course-meta { color: #fffffff5; display: flex; justify-content: space-between; gap: 6px; padding: 10px 0 5px; font-size: .84rem; }
+ .zm-course-tabs { display: flex; gap: 7px; overflow: auto; padding: 1px 1px 4px; }
+ .zm-course-tabs button { flex: none; min-height: 42px; padding: 4px 12px; background: var(--pane); border: var(--rule); border-radius: 99px; font-size: .88rem; font-weight: 650; }
+ .zm-course-tabs [aria-current] { background: var(--zm-subject); border-color: transparent; color: white; }
+@@ -559,15 +552,12 @@ input, select { font-size: 16px; }
+ .zm-path .zc-course-skills button { background: color-mix(in srgb, var(--zc-primary) 4%,var(--pane)); }
+ .zm-path .zc-course-skills button[aria-pressed=true] { background: var(--tint); }
+ .zm-path .zc-unit-meter { display: flex; align-items: center; gap: 8px; }
+-.zm-path .zc-unit-meter > .zm-meter { flex: 1; }
+ .zm-action-kicker { font-size: .66rem; color: var(--mute); letter-spacing: .075em; font-weight: 750; display: block; }
+ .zm-path .zc-practice-sheet__actions { grid-template-columns: 1.35fr 1fr; }
+ .zm-path .zc-practice-cta:not(.zc-practice-cta--fast):enabled { background: var(--zm-subject); color: white; }
+ .zm-path .zc-practice-cta--fast:enabled { background: color-mix(in srgb,var(--zm-subject) 12%,var(--pane)); }
+ @media (max-width: 355px) {
+   .zm-subject-head, .zm-course-row { gap: 7px; }
+-  .zm-ring { width: 36px; height: 36px; padding: 3px; }
+-  .zm-ring > span { font-size: .72rem; }
+   .zm-subject-text strong { font-size: .9rem; }
+   .zm-grade { padding-inline: 4px; }
+ }
+@@ -603,7 +593,6 @@ input, select { font-size: 16px; }
+ .zm-subcourses button:disabled { background: var(--zc-elevated); border-color: var(--edge); color: var(--mute); }
+ .zm-subcourses button > strong { font-size:.82rem; }
+ .zm-subcourses button > span:not(.zc-progress) { font-size: .72rem; }
+-.zm-ring { width: 52px; height: 52px; }
+ .zm-course-hero { border-radius: 18px; --zm-track: #0002; --zm-fill: #abf1c5; }
+ .zm-path .zc-course-unit.mastered { border-color:#b9e9dd; background:color-mix(in srgb,#3bc69c 5%,var(--pane)); }
+ .zm-path .zc-course-unit.mastered .zc-unit-number { background:#e7faf2; color:#087558; }
+@@ -613,7 +602,6 @@ input, select { font-size: 16px; }
+   .zc-app:has(.zm-home, .zm-path) { height: calc(100dvh - 28px); margin-block: 14px; border: 9px solid #121b2b; border-radius: 42px; overflow: hidden; box-shadow: 0 0 0 3px #344158,0 12px 35px #14274824; }
+ }
+ @media(max-width:360px) {
+-  .zm-ring { width: 37px; height: 37px; }
+   .zm-subject-head { gap:6px; }
+   .zm-subject-text strong { font-size:.9rem; }
+ }
+@@ -625,8 +613,7 @@ input, select { font-size: 16px; }
+ [data-course="pengetahuan-umum"] { --zm-start:#764fd2; --zm-subject-end:#cf85e6; --zm-subject:#5934ab; --zm-banner-ink:#170735; }
+ [data-course="english"] { --zm-start:#2563eb; --zm-subject-end:#76c5ff; --zm-subject:#1850a8; --zm-banner-ink:#051b37; }
+ .zm-subject-head, .zm-course-hero { background: linear-gradient(90deg,var(--zm-start),var(--zm-subject-end)); color: var(--zm-banner-ink); }
+-.zm-subject-head .zm-ring, .zm-course-hero .zm-ring { color:#fff; }
+-.zm-subject-text small, .zm-course-meta { color:inherit; }
++.zm-subject-text small { color:inherit; }
+ .zm-subject-text small { font-weight:700; }
+ .zm-grade { color: var(--zm-banner-ink); background:#ffffff99; }
+ .zm-caret { transform:none; font-size:1.4rem; line-height:1; }
+@@ -719,7 +706,7 @@ input, select { font-size: 16px; }
+ .zm-note-caption { color:var(--mute); font-weight:650; font-size:.84rem; }
+ .zm-video-empty { padding:12px; background:var(--zc-elevated); border-radius:10px; display:flex; align-items:center; gap:8px; }
+ .zm-video-empty svg { flex:none; }
+-.zm-course-hero .zc-progress { --track:#0002; }
++.zm-course-hero .zc-progress { --track:#0002; margin-top:10px; }
+ .zm-skill-dialog[data-kind=notes] {
+   inset:auto 0 0; margin:0 auto; width:min(100%,430px); max-width:100%;
+   border-radius:22px 22px 0 0; padding:0 18px calc(24px + env(safe-area-inset-bottom));
+@@ -734,8 +721,8 @@ input, select { font-size: 16px; }
+ .zc-devtools__fab { width:42px; height:40px; box-shadow:0 2px 6px #0001; opacity:.8; }
+ .zc-devtools__panel { position:fixed; inset:auto 12px 10px auto; max-height:48dvh; }
+ .zc-devtools__panel input[type=color] { width:100%; height:44px; }
+-.zm-subject-text .zc-progress { margin-top:6px; --track:#0002; gap:2px; }
+-.zm-subcourses .zc-progress { gap:2px; width:100%; }
++.zm-subject-text .zc-progress { margin-top:6px; --track:#0002; }
++.zm-subcourses .zc-progress { width:100%; }
+ .zm-path .zc-course-skills .zm-skill-select[aria-pressed=true] { background:none; }
+ :root[data-mode=light]:has([data-visual="Apple-like"]) { --ink:#19202d; --mute:#515868; --edge:#dfe3ea; --pane:#fff; --zc-bg:#f3f4f7 !important; --zc-primary:#0065cb !important; }
+ :root:has([data-visual="Apple-like"]) :is(.zm-subject-head,.zm-course-hero) { background:color-mix(in srgb,var(--zm-start) 9%,white); color:#19202d; }
+diff --git a/src/visuals.css b/src/visuals.css
+new file mode 100644
+index 0000000..2904f38
+--- /dev/null
++++ b/src/visuals.css
+@@ -0,0 +1,125 @@
++/* Keep the illustration footprint identical across visual styles. */
++.zc-course-art {
++  --art-tone: var(--zm-start);
++  --art-light: color-mix(in srgb, var(--art-tone) 38%, white);
++  --art-ink: color-mix(in srgb, var(--art-tone) 42%, #071431);
++  width:clamp(42px,14vw,62px);
++  display:block;
++  align-self:center;
++  overflow:visible;
++  filter:drop-shadow(0 2px 1px #14204438) drop-shadow(0 0 1px white);
++}
++.zm-grade { max-width:100px; color:#142034; }
++.zm-subject-text { min-width:0; overflow-wrap:anywhere; }
++.zm-subject-head .zm-subject-text small { font-size:.78rem; font-weight:550; }
++.zm-subject-head .zc-progress, .zm-course-hero .zc-progress { --track:#10213e26; }
++@media(max-width:380px) {
++  .zm-grade img { display:none; }
++  .zm-grade { max-width:64px; }
++  .zm-subject-head,.zm-course-row { gap:5px; padding-inline:4px; }
++}
++
++/* Apple-like */
++:root:has([data-visual="Apple-like"]) {
++  --font-body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
++  & .zm-intro h1 { font-weight:760; letter-spacing:-.055em; }
++  & .zm-brand, & .zm-subcourse-detail { color:var(--zc-primary); }
++  & :is(.zm-subject,.zc-course-unit,.zc-daily,.zm-skill-content,.zm-course-hero) {
++    border-radius:23px;
++    border-color:transparent;
++    background:var(--pane);
++    box-shadow:0 5px 18px #172e5510,0 1px 2px #182f5010;
++  }
++  & :is(.zm-subject-head,.zm-course-hero) {
++    background:linear-gradient(120deg,color-mix(in srgb,var(--zm-start) 14%,var(--pane)),var(--pane) 78%);
++    color:var(--ink);
++  }
++  & .zm-subject-head { box-shadow:none; }
++  & .zm-grade { background:var(--pane); color:var(--ink); border-radius:14px; }
++  & .zc-course-art { filter:drop-shadow(0 5px 4px #10296229) drop-shadow(0 1px 1px #1233); }
++  & .zm-subject-text strong { letter-spacing:-.03em; font-weight:650; }
++  & .zm-subject-text small { color:var(--mute); }
++  & :is(.zm-course-tabs button,.zc-practice-cta,.zc-btn,.zm-back,.zm-bottom-switch__trigger) { border-radius:999px; }
++  & [data-practice=true] .zc-option { border-color:transparent; box-shadow:0 3px 14px #19345513; }
++  & [data-practice=true] .zc-option[aria-pressed=true] { border-color:var(--zc-primary); }
++}
++/* Atlas */
++:root:has([data-visual="Atlas"]) {
++  --font-display:Georgia,'Times New Roman',serif;
++  & :is(h1,h2,.zm-subject-text strong,.zc-course-unit strong,.zc-question-card h2) {
++    font-family:var(--font-display); letter-spacing:-.02em; font-weight:bold;
++  }
++  & :is(.zm-brand,.zm-subcourse-detail,.zm-course-row p,.zc-question-card__meta,.zm-tree-title small) {
++    font:600 .75rem/1.45 ui-monospace,monospace; letter-spacing:.06em; text-transform:uppercase;
++  }
++  & :is(.zm-subject,.zc-course-unit,.zc-daily,.zm-skill-content,.zm-course-hero,[data-practice=true] .zc-option) {
++    border-radius:5px; border:1px solid var(--ink); box-shadow:3px 3px var(--ink);
++  }
++  & :is(.zm-subject-head,.zm-course-hero) {
++    color:var(--ink);
++    background:repeating-radial-gradient(ellipse at 8% 115%,transparent 0 9px,color-mix(in srgb,var(--zm-start) 16%,transparent) 10px 11px),
++      color-mix(in srgb,var(--zm-start) 9%,var(--pane));
++    border-radius:3px; border-left:4px solid var(--zm-start);
++  }
++  & .zm-grade { background:var(--pane); border-radius:2px; outline:1px solid var(--edge); color:var(--ink); }
++  & .zc-course-art { filter:drop-shadow(1px 2px 0 var(--ink)); }
++  & .zc-course-art path:not([stroke]) { stroke:var(--ink); stroke-width:1.5; }
++  & :is(.zm-course-tabs button,.zc-practice-cta,.zc-btn,.zm-back,.zm-bottom-switch__trigger,.zm-subcourses button,.zc-option__mark,.zm-skill-node,.zc-unit-number) { border-radius:3px; }
++  & .zc-btn--primary { box-shadow:2px 3px var(--ink); }
++  & [data-practice=true] .zc-question-card h2 { font-size:1.2rem; }
++}
++
++.zm-path {
++  --action:var(--zm-subject);
++  --action-soft:color-mix(in srgb,var(--zm-start) 13%,white);
++  --action-text:color-mix(in srgb,var(--action) 85%,black);
++  --zc-primary:var(--action);
++  --zc-on-primary:white;
++  --tint:color-mix(in srgb,var(--zm-start) 10%,var(--pane));
++}
++.zm-path .zc-unit-meter .zc-progress i { background:var(--zm-start)!important; }
++.zm-path .zc-practice-sheet__actions {
++  grid-template-columns:clamp(74px,21vw,94px) repeat(2,minmax(0,1fr));
++  grid-template-rows:auto 44px;
++  gap:6px 8px;
++}
++.zm-bottom-switch { grid-area:2/1; }
++.zm-material { grid-area:1/2/2/4; }
++.zm-switch-label,.zm-material { padding-left:3px; font-size:12px; line-height:1.4; font-weight:550; }
++.zm-path .zc-practice-sheet__actions .zm-bottom-switch__trigger {
++  display:flex; align-items:center; justify-content:center; gap:5px;
++  padding:0 4px; min-height:44px; color:var(--ink);
++  background:color-mix(in srgb,var(--zm-start) 7%,var(--pane));
++  border:1px solid color-mix(in srgb,var(--zm-start) 18%,var(--edge));
++  box-shadow:none;
++}
++.zm-bottom-switch__trigger b { margin:0; font-size:14px; }
++.zm-bottom-switch__trigger[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
++.zm-bottom-switch__options button[aria-pressed=true] { background:var(--action-soft); color:var(--action-text); }
++.zm-path .zc-practice-sheet .zc-practice-cta {
++  min-height:44px; padding:0 3px; font-size:clamp(10px,3vw,13px);
++  font-weight:700; white-space:nowrap; gap:4px;
++}
++.zm-path .zc-practice-sheet .zc-practice-cta:enabled {
++  color:white; background:var(--action); border:1px solid transparent; box-shadow:none;
++}
++.zm-path .zc-practice-sheet .zc-practice-cta--fast:enabled {
++  background:var(--action-soft); color:var(--action-text);
++  border-color:color-mix(in srgb,var(--action) 18%,var(--action-soft));
++}
++@media(max-width:360px) {
++  .zm-path .zc-practice-sheet__actions { gap:5px; }
++  .zm-path .zc-practice-sheet .zc-practice-cta svg { display:block; width:12px; }
++}
++.zm-summary { width:var(--page); margin:auto; padding:32px 0; display:grid; gap:16px; overflow:auto; }
++.zm-summary h2 { font-size:1.65rem; outline:none; }
++.zm-summary .zc-course-art { width:96px; }
++.zm-summary .zc-btn { min-height:48px; }
++.zm-summary .zc-btn--ghost { border:none; background:none; }
++.zm-score,.zm-next { padding:20px; border:var(--rule); background:var(--pane); border-radius:18px; }
++.zm-score strong { font-size:3rem; letter-spacing:-.05em; }
++.zm-score div { display:flex; gap:6px; margin:16px 0; }
++.zm-score span { flex:1; text-align:center; line-height:36px; border-radius:8px; font-weight:750; background:var(--edge); }
++.zm-score [data-answer=correct] { color:#075c40; background:#cef6e5; }
++.zm-score [data-answer=wrong] { color:#982333; background:#ffdee0; }
++.zm-next { font-weight:600; margin-top:14px; }
+diff --git a/src/components/zencore/Practice.tsx b/src/components/zencore/Practice.tsx
+new file mode 100644
+index 0000000..9e2f7bf
+--- /dev/null
++++ b/src/components/zencore/Practice.tsx
+@@ -0,0 +1,101 @@
++import { useEffect, useRef, useState } from 'react'
++import { funFacts, getQuestion } from '../../data/zencore/feed'
++import { allSkills, getLesson, getSkill, unlockedSkillIds } from '../../data/zencore/lessons'
++import { subcoursesFor } from '../../data/zencore/subcourses'
++import { navigate, useRoute } from '../../navigation'
++import { courseProgress, useZenCore } from '../../store/zencoreStore'
++import { QuestionCard } from './QuestionCard'
++import { CourseArt } from './CourseArt'
++
++export function Practice({ id }: { id: string }) {
++  const [page, setPage] = useState<'practice' | 'result' | 'insight'>('practice')
++  const feed = useZenCore(s => s.lessonFeed)
++  const attempt = useZenCore(s => s.attempt)
++  const combo = useZenCore(s => s.stats.streak)
++  const index = useZenCore(s => s.feedIndex[s.activeSubject] ?? 0)
++  const mode = useRoute(s => s.mode)
++  const panel = useRef<HTMLDivElement>(null)
++  useEffect(() => {
++    panel.current?.querySelector('h2')?.focus({ preventScroll: true })
++  }, [page, index])
++
++  const skill = getSkill(id)
++  const lesson = getLesson(skill?.lessonId ?? id)!
++  const subject = lesson.subject
++  const questions = (feed ?? []).filter(item => item.kind === 'question').map(item => getQuestion(item.questionId)!)
++  const question = questions[index]
++  const title = skill?.title ?? lesson.title
++  const { submitAnswer, skipQuestion, setFeedIndex, finishPractice } = useZenCore.getState()
++  const back = () => navigate({ mode: undefined }, true)
++
++  if (page === 'practice') return (
++    <section className="zc-brain-feed" aria-label="Practice">
++      <div className="zc-lesson-banner">
++        <button className="zc-btn zc-btn--ghost" onClick={back}>Kembali</button>
++        <span>{title}</span>
++        <small aria-live="polite">Soal {index + 1} dari {questions.length}</small>
++      </div>
++      <div className="zc-feed-scroller" ref={panel}>
++        <div className="zc-feed-item" key={question.id}>
++          <QuestionCard question={question} answer={attempt[question.id]} combo={combo}
++            onSubmit={input => submitAnswer({ questionId: question.id, ...input })}
++            onSkip={() => skipQuestion(question.id)}
++            onNext={() => setFeedIndex(subject, index + 1)}
++            onFinish={index === questions.length - 1 ? () => {
++              finishPractice()
++              setPage('result')
++            } : undefined}
++          />
++        </div>
++      </div>
++    </section>
++  )
++
++  const correct = questions.filter(q => attempt[q.id]?.correct).length
++  const skipped = questions.filter(q => attempt[q.id]?.skipped).length
++  const xp = questions.reduce((n,q) => n + (attempt[q.id]?.rewarded ? q.xp : 0), 0)
++  const skills = allSkills(subject)
++  const available = unlockedSkillIds(subject, courseProgress(useZenCore.getState()))
++  const current = skill ?? lesson.skills[0]
++  const candidate = skills[skills.indexOf(current) + 1]
++  const next = candidate && available.has(candidate.id) ? candidate : candidate ? current : skills[0]
++  const facts = funFacts.filter(f => f.subject === subject)
++  const fact = facts[skills.indexOf(current) % facts.length]
++
++  function resume() {
++    if (next === current) {
++      useZenCore.getState().startSkillPractice(current.id, mode === 'fast' ? 'fast' : 'sequential')
++      setPage('practice')
++      return
++    }
++    const course = subcoursesFor(subject).find(c => c.lessons.some(l => l.id === next.lessonId))!
++    navigate({ subcourse: course.id, unit: getLesson(next.lessonId)!.index, letter: next.letter,
++      mode: mode === 'fast' ? 'fast' : 'sequential' }, true)
++  }
++
++  return (
++    <section className="zc-brain-feed" aria-label={page}>
++      <div className="zm-summary" key={page} data-course={subject} ref={panel}>
++        <small className="zc-kicker">{page === 'result' ? 'Hasil latihan' : 'Insight'} · {title}</small>
++        {page === 'result' ? <>
++          <h2 tabIndex={-1}>{correct === questions.length ? 'Semua jawaban benar!' : 'Latihan selesai'}</h2>
++          <div className="zm-score">
++            <strong>{correct}/{questions.length}</strong> benar
++            <div>{questions.map((q,i) => <span key={q.id} data-answer={attempt[q.id].skipped ? 'skip' : attempt[q.id].correct ? 'correct' : 'wrong'}
++              aria-label={`Soal ${i+1}`}>{attempt[q.id].skipped ? '–' : attempt[q.id].correct ? '✓' : '×'}</span>)}</div>
++            <p>{questions.length - correct - skipped} salah · {skipped} dilewati · +{xp} XP</p>
++          </div>
++          <button className="zc-btn zc-btn--primary" onClick={() => setPage('insight')}>Lihat Insight</button>
++        </> : <>
++          <CourseArt subject={subject} />
++          <h2 tabIndex={-1}>{fact.headline}</h2>
++          <p>{fact.body}</p>
++          <small>{fact.source}</small>
++          <p className="zm-next">{next === current ? 'Ulangi latihan' : next === skills[0] ? 'Latihan ulang' : 'Berikutnya'} · {next.title}</p>
++          <button className="zc-btn zc-btn--primary" onClick={resume}>Continue Learning</button>
++        </>}
++        <button className="zc-btn zc-btn--ghost" onClick={back}>Kembali ke materi</button>
++      </div>
++    </section>
++  )
++}

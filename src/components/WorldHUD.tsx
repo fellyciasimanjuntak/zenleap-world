@@ -73,7 +73,7 @@ export function WorldHUD({overview,onFullscreen,developerOpen=false,onDeveloperC
   const home=()=>{showIndex(false);showLab(false);overview()}
   function pick(s:NonNullable<typeof w.selected>){showIndex(false);showLab(false);w.set({selected:s})}
   return <>
-    <header className="masthead"><div className="kicker">ZenLeap · Personal atlas</div><h1>Dunia Bila</h1></header>
+    <header className="masthead"><div className="kicker">ZenMax · Personal atlas</div><h1>Dunia Bila</h1></header>
     <nav className="tools"><button onClick={home}>Overview</button>
       <button aria-label="Toggle fullscreen" title="Fullscreen" onClick={onFullscreen}>⛶</button>
     </nav>

@@ -2,7 +2,7 @@
 import type { SubjectTab } from './types'
 
 export const subjectTabs: SubjectTab[] = [
-  { id: 'for-you', label: 'For You' },
+  { id: 'for-you', label: 'Beranda' },
   { id: 'matematis', label: 'Matematis' },
   { id: 'verbal-logika', label: 'Verbal & Logika' },
   { id: 'penalaran-realita', label: 'Penalaran Realita' },

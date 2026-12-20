@@ -1,6 +1,7 @@
 // changed by Cursor: Profile Saved Facts browser with filter/search
 import { useMemo, useState } from 'react'
-import { funFacts, getFact } from '../../data/zencore/feed'
+import { Bookmark } from './StudyArt'
+import { getFact } from '../../data/zencore/feed'
 import { subjectTabs } from '../../data/zencore/subjects'
 import type { SubjectId } from '../../data/zencore/types'
 import { FunFactCard } from './FunFactCard'
@@ -40,24 +41,24 @@ export function SavedFacts({
   return (
     <section className="zc-saved-facts">
       <header className="zc-page-header zc-page-header--compact">
-        <h2>Saved Fun Facts</h2>
-        <p className="zc-muted">{savedFactIds.length} bookmarked · separate from artifact ownership</p>
+        <h2>Fakta tersimpan</h2>
+        <p className="zc-muted">{savedFactIds.length} fakta</p>
       </header>
 
-      <div className="zc-saved-controls">
+      {savedFactIds.length > 0 && <div className="zc-saved-controls">
         <input
           type="search"
-          placeholder="Search saved facts"
+          placeholder="Cari fakta"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          aria-label="Search saved facts"
+          aria-label="Cari fakta"
         />
         <select
           value={subject}
           onChange={e => setSubject(e.target.value as SubjectId | 'all')}
-          aria-label="Filter by subject"
+          aria-label="Filter pelajaran"
         >
-          <option value="all">All subjects</option>
+          <option value="all">Semua pelajaran</option>
           {subjectTabs
             .filter(t => t.id !== 'for-you')
             .map(t => (
@@ -66,7 +67,7 @@ export function SavedFacts({
               </option>
             ))}
         </select>
-      </div>
+      </div>}
 
       {openFact && (
         <div className="zc-saved-open">
@@ -78,7 +79,7 @@ export function SavedFacts({
             total={1}
           />
           <button type="button" className="zc-btn zc-btn--ghost" onClick={() => setOpenId(null)}>
-            Close
+            Tutup
           </button>
         </div>
       )}
@@ -95,21 +96,16 @@ export function SavedFacts({
             <button
               type="button"
               className="zc-bookmark is-saved"
-              aria-label="Remove bookmark"
+              aria-label="Hapus dari simpanan"
               onClick={() => onToggleSave(fact.id)}
             >
-              ★
+              <Bookmark saved />
             </button>
           </li>
         ))}
-        {!items.length && <li className="zc-empty">No saved facts yet. Bookmark curiosities in the Feed.</li>}
+        {!items.length && <li className="zc-empty">{savedFactIds.length ? 'Tidak ada hasil yang cocok.' : 'Simpan fakta dari beranda untuk dibaca lagi di sini.'}</li>}
       </ul>
 
-      <div className="zc-related-artifacts-note">
-        <p className="zc-muted">
-          Related artifacts appear in Collection when unlocked. Catalog size: {funFacts.length} facts.
-        </p>
-      </div>
     </section>
   )
 }

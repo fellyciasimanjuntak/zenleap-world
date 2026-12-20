@@ -156,14 +156,54 @@ export function allSkills(subject: Exclude<SubjectId, 'for-you'>) {
   return subjectPaths[subject].flatMap(lesson => lesson.skills)
 }
 
+export function skillAnswerKey(skillId: string, questionId: string) {
+  return `${skillId}:${questionId}`
+}
+
 export function skillProgress(
   skill: SkillNode,
   answers: Record<string, { correct: boolean; skipped?: boolean }>,
 ) {
-  const done = skill.questionIds.filter(id => answers[id] && !answers[id].skipped)
-  const correct = skill.questionIds.filter(id => answers[id]?.correct).length
+  const records = skill.questionIds.map(id => answers[skillAnswerKey(skill.id, id)])
+  const done = records.filter(answer => answer && !answer.skipped)
+  const correct = done.filter(answer => answer.correct).length
   const pct = Math.round((done.length / Math.max(skill.questionIds.length, 1)) * 100)
   return { done: done.length, total: skill.questionIds.length, correct, pct }
+}
+
+const gradeLabels = [
+  'kelas 1 SD', 'kelas 2 SD', 'kelas 3 SD', 'kelas 4 SD', 'kelas 5 SD', 'kelas 6 SD',
+  'kelas 1 SMP', 'kelas 2 SMP', 'kelas 3 SMP',
+  'kelas 1 SMA', 'kelas 2 SMA', 'kelas 3 SMA',
+]
+
+// Preserve the original ZenMax scale across the entire subject, including both modules.
+const gradeScaleEnd = 0.4
+
+export function subjectGrade(subject: SkillNode['subject'], answers: Parameters<typeof skillProgress>[1]) {
+  let done = 0
+  let total = 0
+  for (const skill of allSkills(subject)) {
+    const progress = skillProgress(skill, answers)
+    done += progress.done
+    total += progress.total
+  }
+  const fraction = total ? done / total : 0
+  const index = Math.floor(fraction / gradeScaleEnd * gradeLabels.length)
+  return gradeLabels[Math.min(index, gradeLabels.length - 1)]
+}
+
+export const unlockPercent = 80
+
+// Questions can repeat across skills. Stop at the first unmet prerequisite.
+export function unlockedSkillIds(subject: SkillNode['subject'], answers: Parameters<typeof skillProgress>[1]) {
+  const unlocked = new Set<string>()
+  for (const skill of allSkills(subject)) {
+    unlocked.add(skill.id)
+    const { done, total } = skillProgress(skill, answers)
+    if (!total || done * 100 < total * unlockPercent) break
+  }
+  return unlocked
 }
 
 export function lessonProgress(

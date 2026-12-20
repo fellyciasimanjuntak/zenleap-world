@@ -1,3 +1,4 @@
+import { WORLD_ENABLED } from '../../features'
 // changed by Cursor: subject feeds with exact 3-slide curiosity carousels
 import { artifacts } from './artifacts'
 import { funFacts } from './facts'
@@ -46,9 +47,8 @@ function interleaveQuestions(
   let milestoneInserted = false
 
   for (const q of subjectQuestions) {
+    // changed by Cursor: no per-answer result page — SessionResult only after 7 answers
     items.push({ kind: 'question', id: `feed-q-${q.id}`, questionId: q.id })
-    // Explanation / result always lives on the next full-screen page.
-    items.push({ kind: 'answer-result', id: `feed-r-${q.id}`, questionId: q.id })
     answeredSlot += 1
 
     if (breakIndex < breaks.length && answeredSlot >= nextBreakAt) {
@@ -57,7 +57,7 @@ function interleaveQuestions(
       nextBreakAt = answeredSlot + everyMin + ((q.id.charCodeAt(q.id.length - 1) + breakIndex) % span)
     }
 
-    if (includeMilestones && !milestoneInserted && answeredSlot === 4) {
+    if (WORLD_ENABLED && includeMilestones && !milestoneInserted && answeredSlot === 4) {
       items.push({
         kind: 'world-milestone',
         id: 'feed-world-preview-1',
@@ -130,7 +130,7 @@ export function buildFeedForSubject(
   everyMin = 5,
   everyMax = 8,
 ): FeedItem[] {
-  // For You is a path hub in the UI — keep a mixed feed available for lesson review fallbacks.
+  // For You interleaves questions from every subject.
   if (subject === 'for-you') {
     const mix: Question[] = []
     const pools = SUBJECTS.map(s => questions.filter(q => q.subject === s))
@@ -152,8 +152,8 @@ export function buildLessonReviewFeed(questionIds: string[]): FeedItem[] {
   const items: FeedItem[] = []
   for (const questionId of questionIds) {
     if (!getQuestion(questionId)) continue
+    // changed by Cursor: lesson review also skips per-answer result pages
     items.push({ kind: 'question', id: `feed-q-${questionId}-review`, questionId })
-    items.push({ kind: 'answer-result', id: `feed-r-${questionId}-review`, questionId })
   }
   return items
 }
