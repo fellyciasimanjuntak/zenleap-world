@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import { mockZenCoreAdapter } from '../data/zencore/adapter'
 import { artifacts, buildFeedForSubject, buildLessonReviewFeed } from '../data/zencore/feed'
-import { getLesson } from '../data/zencore/lessons'
+import { getLesson, getSkill } from '../data/zencore/lessons'
 import { worldDiscoveries } from '../data/zencore/worldArtifacts'
 import type {
   AnswerRecord,
@@ -46,6 +46,7 @@ type ZenCoreStore = Persisted & {
   ensureFeed: (subject: SubjectId) => FeedItem[]
   rebuildFeeds: () => void
   startLessonReview: (lessonId: string) => void
+  startSkillPractice: (skillId: string) => void
   exitLessonReview: () => void
   submitAnswer: (input: {
     questionId: string
@@ -63,7 +64,7 @@ type ZenCoreStore = Persisted & {
   toggleSaveFact: (factId: string) => void
   markFactViewed: (factId: string) => void
   unlockArtifact: (artifactId: string) => boolean
-  triggerArtifactNotice: (forceInspect?: boolean) => void
+  triggerArtifactNotice: (forceInspect?: boolean, afterQuestionId?: string) => void
   dismissNotice: () => void
   openSessionResult: () => void
   closeSessionResult: (continueScrolling?: boolean) => void
@@ -73,7 +74,30 @@ type ZenCoreStore = Persisted & {
   adjustXp: (delta: number) => void
   setCombo: (combo: number) => void
   injectCuriosity: () => void
+  insertAfterAnswerResult: (questionId: string, item: FeedItem) => void
   resetProgress: () => void
+}
+
+function spliceAfterAnswerResult(feed: FeedItem[], questionId: string, item: FeedItem): FeedItem[] {
+  if (feed.some(f => f.id === item.id)) return feed
+  const resultIdx = feed.findIndex(f => f.kind === 'answer-result' && f.questionId === questionId)
+  if (resultIdx < 0) return feed
+  let insertAt = resultIdx + 1
+  // Keep artifacts immediately after result, before curiosity / next question.
+  while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') {
+    const existing = feed[insertAt]
+    if (
+      item.kind === 'artifact-unlock' &&
+      existing.kind === 'artifact-unlock' &&
+      existing.artifactId === item.artifactId
+    ) {
+      return feed
+    }
+    insertAt += 1
+  }
+  const next = [...feed]
+  next.splice(insertAt, 0, item)
+  return next
 }
 
 const defaultStats = (): LearningStats => ({
@@ -235,9 +259,22 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
   startLessonReview(lessonId) {
     const lesson = getLesson(lessonId)
     if (!lesson) return
-    const feed = buildLessonReviewFeed(lesson.questionIds)
+    const feed = buildLessonReviewFeed(lesson.skills.flatMap(s => s.questionIds))
     set(s => ({
       activeLessonId: lessonId,
+      activeSubject: 'for-you',
+      lessonFeed: feed,
+      feedIndex: { ...s.feedIndex, 'for-you': 0 },
+    }))
+    get().persist()
+  },
+
+  startSkillPractice(skillId) {
+    const skill = getSkill(skillId)
+    if (!skill) return
+    const feed = buildLessonReviewFeed(skill.questionIds)
+    set(s => ({
+      activeLessonId: skillId,
       activeSubject: 'for-you',
       lessonFeed: feed,
       feedIndex: { ...s.feedIndex, 'for-you': 0 },
@@ -346,9 +383,18 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (scored.correct) vibrate(get().settings.haptics, [10, 30, 10])
     else vibrate(get().settings.haptics, 8)
 
+    // changed by Cursor: new artifacts appear as feed cards right after this result page
+    if (unlockedArtifactId) {
+      get().insertAfterAnswerResult(questionId, {
+        kind: 'artifact-unlock',
+        id: `feed-a-${unlockedArtifactId}-${questionId}`,
+        artifactId: unlockedArtifactId,
+      })
+    }
+
     const every = Math.max(1, get().settings.artifactNotifyEvery)
     if (get().answersSinceNotify >= every) {
-      get().triggerArtifactNotice()
+      get().triggerArtifactNotice(false, questionId)
       set({ answersSinceNotify: 0 })
     }
 
@@ -446,9 +492,27 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     return true
   },
 
-  triggerArtifactNotice(forceInspect = false) {
+  insertAfterAnswerResult(questionId, item) {
+    set(s => {
+      const subject = s.activeSubject
+      const feeds = { ...s.feeds }
+      if (feeds[subject]) feeds[subject] = spliceAfterAnswerResult(feeds[subject]!, questionId, item)
+      const lessonFeed =
+        s.lessonFeed && s.activeLessonId
+          ? spliceAfterAnswerResult(s.lessonFeed, questionId, item)
+          : s.lessonFeed
+      return { feeds, lessonFeed }
+    })
+    get().persist()
+  },
+
+  triggerArtifactNotice(forceInspect = false, afterQuestionId?: string) {
     const unlocked = get().unlockedDiscoveryIds
     const next = forceInspect ? null : nextDiscovery(unlocked)
+    const anchorId =
+      afterQuestionId ??
+      [...get().session.questionIds].reverse().find(id => get().answers[id] && !get().answers[id].skipped)
+
     if (next) {
       set(s => ({
         unlockedDiscoveryIds: [...s.unlockedDiscoveryIds, next.id],
@@ -463,15 +527,16 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
             ? s.session.unlockedDiscoveryIds
             : [...s.session.unlockedDiscoveryIds, next.id],
         },
-        notice: {
-          id: `notice-${Date.now()}`,
-          discoveryId: next.id,
-          title: 'Knowledge discovered',
-          subtitle: next.name,
-          mode: 'unlock',
-          createdAt: Date.now(),
-        },
+        // Feed card after result is the primary surface; toast only as light backup.
+        notice: null,
       }))
+      if (anchorId) {
+        get().insertAfterAnswerResult(anchorId, {
+          kind: 'artifact-unlock',
+          id: `feed-a-${next.id}-${anchorId}`,
+          artifactId: next.id,
+        })
+      }
       vibrate(get().settings.haptics, [12, 40, 12])
     } else {
       const pool = worldDiscoveries
@@ -568,8 +633,17 @@ export const useZenCore = create<ZenCoreStore>((set, get) => ({
     if (!breaks.length) return
     const idx = get().feedIndex[subject] ?? 0
     const pick = breaks[idx % breaks.length]
+    // Always place after an answer-result, never between unanswered practice cards.
+    let anchor = idx
+    while (anchor >= 0 && feed[anchor]?.kind !== 'answer-result') anchor -= 1
+    if (anchor < 0) {
+      anchor = feed.findIndex(f => f.kind === 'answer-result')
+    }
+    if (anchor < 0) return
+    let insertAt = anchor + 1
+    while (insertAt < feed.length && feed[insertAt].kind === 'artifact-unlock') insertAt += 1
     const next = [...feed]
-    next.splice(Math.min(idx + 1, next.length), 0, {
+    next.splice(insertAt, 0, {
       ...pick,
       id: `feed-c-inject-${Date.now()}`,
     })

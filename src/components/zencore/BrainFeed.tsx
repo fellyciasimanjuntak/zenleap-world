@@ -6,7 +6,8 @@ import {
   getFact,
   getQuestion,
 } from '../../data/zencore/feed'
-import { getLesson } from '../../data/zencore/lessons'
+import { getLesson, getSkill } from '../../data/zencore/lessons'
+import { getWorldDiscovery } from '../../data/zencore/worldArtifacts'
 import { subjectTabs } from '../../data/zencore/subjects'
 import { useZenCore } from '../../store/zencoreStore'
 import { AnswerResultCard } from './AnswerResultCard'
@@ -38,6 +39,7 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
   const activeLessonId = useZenCore(s => s.activeLessonId)
   const lessonFeed = useZenCore(s => s.lessonFeed)
   const startLessonReview = useZenCore(s => s.startLessonReview)
+  const startSkillPractice = useZenCore(s => s.startSkillPractice)
   const exitLessonReview = useZenCore(s => s.exitLessonReview)
 
   const feedFromStore = useZenCore(s => s.feeds[activeSubject])
@@ -71,7 +73,11 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
         : (feedFromStore ?? localFeed)
 
   const showPath = activeSubject === 'for-you' && !activeLessonId
-  const lesson = activeLessonId ? getLesson(activeLessonId) : undefined
+  const skill = activeLessonId ? getSkill(activeLessonId) : undefined
+  const lesson = activeLessonId
+    ? getLesson(activeLessonId) ?? (skill ? getLesson(skill.lessonId) : undefined)
+    : undefined
+  const practiceTitle = skill?.title ?? lesson?.title
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [carouselLocked, setCarouselLocked] = useState(false)
@@ -121,7 +127,8 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
 
       if (index !== lastIndexRef.current) {
         const prev = feed[lastIndexRef.current]
-        if (pendingSessionResult && prev?.kind === 'answer-result' && index > lastIndexRef.current) {
+        // From result: allow artifact / break insight next; only gate session result overlay.
+        if (prev?.kind === 'answer-result' && index > lastIndexRef.current && pendingSessionResult) {
           lastIndexRef.current = index
           setFeedIndex(activeSubject, index)
           openSessionResult()
@@ -163,6 +170,24 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
       behavior: settings.reducedMotion ? 'auto' : 'smooth',
       block: 'start',
     })
+  }
+
+  // changed by Cursor: after result → artifact/break insight (if any) → then practice
+  function continueFromResult(fromIndex = feedIndex) {
+    if (pendingSessionResult) {
+      openSessionResult()
+      return
+    }
+    scrollToIndex(Math.min(fromIndex + 1, feed.length - 1))
+  }
+
+  function nextCtaLabel(fromIndex: number) {
+    const next = feed[fromIndex + 1]
+    if (!next) return 'NEXT QUESTION'
+    if (next.kind === 'artifact-unlock') return 'SEE ARTIFACT'
+    if (next.kind === 'curiosity') return 'BREAK INSIGHT'
+    if (next.kind === 'world-milestone') return 'CONTINUE'
+    return 'NEXT QUESTION'
   }
 
   function afterAnswer(questionId: string) {
@@ -216,9 +241,8 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
     if (e.key === 'ArrowLeft') switchSubjectByDelta(-1)
     if (e.key === 'ArrowDown' || e.key === 'PageDown') {
       if (questionLocked) return
-      const prevItem = feed[feedIndex]
-      if (pendingSessionResult && prevItem?.kind === 'answer-result') {
-        openSessionResult()
+      if (feed[feedIndex]?.kind === 'answer-result') {
+        continueFromResult(feedIndex)
         return
       }
       scrollToIndex(feedIndex + 1)
@@ -260,13 +284,15 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
 
       {showPath ? (
         <div className="zc-path-scroll">
-          <ForYouPath onReviewLesson={startLessonReview} />
+          <ForYouPath onReviewLesson={startLessonReview} onPracticeSkill={startSkillPractice} />
         </div>
       ) : (
         <>
-          {lesson && (
+          {practiceTitle && (
             <div className="zc-lesson-banner">
-              <span>Review · {lesson.title}</span>
+              <span>
+                {skill ? 'Skill practice' : 'Lesson review'} · {practiceTitle}
+              </span>
             </div>
           )}
           <div
@@ -301,6 +327,11 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                       question={question}
                       answer={answers[question.id]}
                       combo={combo}
+                      nextLabel={nextCtaLabel(feed.findIndex(f => f.id === item.id))}
+                      onNext={() => {
+                        const idx = feed.findIndex(f => f.id === item.id)
+                        continueFromResult(idx >= 0 ? idx : feedIndex)
+                      }}
                     />
                   )
                 })()}
@@ -320,12 +351,31 @@ export function BrainFeed({ onEndSession }: { onEndSession?: () => void }) {
                   )
                 })()}
                 {item.kind === 'artifact-unlock' && (() => {
-                  const artifact = getArtifact(item.artifactId)
+                  const catalog = getArtifact(item.artifactId)
+                  const discovery = getWorldDiscovery(item.artifactId)
+                  const artifact =
+                    catalog ??
+                    (discovery
+                      ? {
+                          id: discovery.id,
+                          name: discovery.name,
+                          subject: 'penalaran-realita' as const,
+                          era: discovery.domainName,
+                          historicalContext: discovery.description,
+                          unlockCondition: 'Unlocked from practice',
+                          relatedFactIds: [] as string[],
+                          glyph: discovery.glyph,
+                          accent: discovery.accent,
+                        }
+                      : null)
                   if (!artifact) return null
                   return (
                     <ArtifactUnlock
                       artifact={artifact}
-                      unlocked={unlockedArtifactIds.includes(artifact.id)}
+                      unlocked={
+                        unlockedArtifactIds.includes(artifact.id) ||
+                        Boolean(discovery)
+                      }
                     />
                   )
                 })()}
